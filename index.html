@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Устав Администрации</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: radial-gradient(ellipse at top, #141a2e 0%, #0a0e1a 60%);
+    color: #e0e6f0;
+    line-height: 1.6;
+    padding: 20px;
+    min-height: 100vh;
+  }
+  .container { max-width: 1200px; margin: 0 auto; }
+  header {
+    text-align: center;
+    padding: 50px 20px;
+    background: linear-gradient(135deg, #1a1f35, #0f1425);
+    border-radius: 24px;
+    margin-bottom: 30px;
+    border: 1px solid #2a3450;
+    box-shadow: 0 0 60px rgba(108, 140, 255, 0.15), inset 0 1px 0 rgba(255,255,255,0.05);
+    position: relative;
+    overflow: hidden;
+  }
+  header::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: conic-gradient(from 0deg, transparent, rgba(108,140,255,0.05), transparent, rgba(167,139,250,0.05), transparent);
+    animation: rotate 20s linear infinite;
+  }
+  @keyframes rotate { to { transform: rotate(360deg); } }
+  header h1 {
+    font-size: 2.8rem;
+    background: linear-gradient(90deg, #6c8cff, #a78bfa, #f472b6, #6c8cff);
+    background-size: 300% 100%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 10px;
+    animation: shimmer 4s ease-in-out infinite;
+    position: relative;
+  }
+  @keyframes shimmer { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+  header p { color: #8a94b0; font-size: 1.1rem; position: relative; }
+  .search-box {
+    width: 100%;
+    padding: 16px 24px;
+    background: #141a2e;
+    border: 1px solid #2a3450;
+    border-radius: 14px;
+    color: #e0e6f0;
+    font-size: 1rem;
+    margin-bottom: 30px;
+    outline: none;
+    transition: all 0.3s;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  }
+  .search-box:focus {
+    border-color: #6c8cff;
+    box-shadow: 0 0 0 3px rgba(108,140,255,0.15), 0 4px 20px rgba(0,0,0,0.3);
+  }
+  .rank-card {
+    background: linear-gradient(180deg, #141a2e, #111628);
+    border: 1px solid #2a3450;
+    border-radius: 18px;
+    margin-bottom: 18px;
+    overflow: hidden;
+    transition: transform 0.25s, border 0.3s, box-shadow 0.3s;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+  }
+  .rank-card:hover {
+    transform: translateY(-3px);
+    border-color: #6c8cff;
+    box-shadow: 0 8px 30px rgba(108,140,255,0.15);
+  }
+  .rank-card.open {
+    border-color: #6c8cff;
+    box-shadow: 0 8px 40px rgba(108,140,255,0.2);
+  }
+  .rank-header {
+    padding: 20px 24px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: linear-gradient(90deg, #1a2140, #141a2e);
+    transition: background 0.3s;
+    user-select: none;
+  }
+  .rank-header:hover { background: linear-gradient(90deg, #1e2648, #161c32); }
+  .rank-title {
+    font-size: 1.3rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .rank-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    background: #2a3a5a;
+    color: #7aa2ff;
+    transition: transform 0.3s, box-shadow 0.3s;
+  }
+  .rank-card:hover .rank-badge { transform: scale(1.1); box-shadow: 0 0 15px currentColor; }
+  .rank-1 .rank-badge { background: #2a3a5a; color: #7aa2ff; }
+  .rank-2 .rank-badge { background: #2a3a5a; color: #7aa2ff; }
+  .rank-3 .rank-badge { background: #3a2a5a; color: #a78bfa; }
+  .rank-4 .rank-badge { background: #3a2a5a; color: #a78bfa; }
+  .rank-5 .rank-badge { background: #4a2a3a; color: #f472b6; }
+  .rank-6 .rank-badge { background: #4a2a3a; color: #f472b6; }
+  .rank-7 .rank-badge { background: #5a2a2a; color: #fb7185; }
+  .rank-8 .rank-badge { background: #5a2a2a; color: #fb7185; }
+  .rank-9 .rank-badge { background: #5a3a1a; color: #fbbf24; }
+  .rank-10 .rank-badge { background: #5a4a1a; color: #fde047; }
+  .rank-body {
+    padding: 0 24px;
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.45s ease, padding 0.3s ease;
+  }
+  .rank-card.open .rank-body {
+    max-height: 3000px;
+    padding: 0 24px 24px;
+  }
+  .section-label {
+    color: #8a94b0;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin: 18px 0 8px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-label::before {
+    content: '';
+    width: 4px;
+    height: 14px;
+    background: linear-gradient(180deg, #6c8cff, #a78bfa);
+    border-radius: 2px;
+  }
+  .rank-body ul { list-style: none; }
+  .rank-body li {
+    padding: 9px 0 9px 26px;
+    position: relative;
+    border-bottom: 1px solid #1e2540;
+    transition: color 0.2s, padding-left 0.2s;
+  }
+  .rank-body li:hover { color: #fff; padding-left: 30px; }
+  .rank-body li:last-child { border-bottom: none; }
+  .rank-body li::before {
+    content: '▸';
+    position: absolute;
+    left: 0;
+    color: #6c8cff;
+    font-weight: bold;
+    transition: transform 0.2s;
+  }
+  .rank-body li:hover::before { transform: translateX(4px); }
+  .warning {
+    color: #fb7185;
+    font-weight: 600;
+    margin-top: 14px;
+    padding: 12px 16px;
+    background: rgba(251, 113, 133, 0.08);
+    border-left: 3px solid #fb7185;
+    border-radius: 8px;
+    font-size: 0.92rem;
+  }
+  .punishment-section {
+    background: linear-gradient(180deg, #141a2e, #111628);
+    border: 1px solid #2a3450;
+    border-radius: 18px;
+    padding: 28px;
+    margin-top: 30px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+  }
+  .punishment-section h2 {
+    font-size: 1.6rem;
+    margin-bottom: 20px;
+    color: #fb7185;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .punishment-item {
+    padding: 14px 0;
+    border-bottom: 1px solid #1e2540;
+    transition: padding-left 0.2s;
+  }
+  .punishment-item:hover { padding-left: 8px; }
+  .punishment-item:last-child { border-bottom: none; }
+  .punishment-item strong { color: #e0e6f0; }
+  .punishment-item span { color: #8a94b0; display: block; margin-top: 4px; }
+  .chevron {
+    transition: transform 0.35s, color 0.3s;
+    color: #6c8cff;
+    font-size: 1.2rem;
+  }
+  .rank-card.open .chevron { transform: rotate(180deg); color: #a78bfa; }
+  footer {
+    text-align: center;
+    padding: 40px 20px;
+    color: #5a6480;
+    font-size: 0.9rem;
+  }
+  @media (max-width: 600px) {
+    header h1 { font-size: 1.8rem; }
+    .rank-title { font-size: 1.05rem; }
+    .rank-badge { width: 28px; height: 28px; font-size: 0.8rem; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>📜 Устав Администрации</h1>
+    <p>Права, привилегии и наказания — всё в одном месте</p>
+  </header>
+
+  <input class="search-box" id="search" placeholder="🔍 Поиск по уставу...">
+
+  <div id="ranks">
+
+    <div class="rank-card rank-1" data-search="helper стажёр">
+      <div class="rank-header">
+        <div class="rank-title"><span class="rank-badge">1</span> Helper / Стажёр</div>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="rank-body">
+        <div class="section-label">Права на канале</div>
+        <ul>
+          <li>Manage live streams</li>
+          <li>Публикации историй</li>
+          <li>Доступ к сообщениям канала</li>
+        </ul>
+        <div class="section-label">Права в группе</div>
+        <ul>
+          <li>Публикации историй</li>
+          <li>Редактирование чужих историй</li>
+          <li>Manage live streams</li>
+          <li>Пригласительные ссылки</li>
+          <li>Мут до 3 дней (по правилам)</li>
+          <li>Выдача варнов (по правилам)</li>
+        </ul>
+        <div class="section-label">Как получить</div>
+        <ul>
+          <li>25 звёзд или 35 приглашённых</li>
+          <li>Пробный период 4 дня — возврат звёзд при отказе</li>
+        </ul>
+        <div class="warning">⚠️ Повторная заявка на хелперку не рассматривается</div>
+      </div>
+    </div>
+
+    <div class="rank-card rank-2" data-search="st.helper старший хелпер">
+      <div class="rank-header">
+        <div class="rank-title"><span class="rank-badge">2</span> St.Helper</div>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="rank-body">
+        <div class="section-label">Права на канале</div>
+        <ul>
+          <li>Все прошлые привилегии</li>
+          <li>Удаление чужих историй</li>
+          <li>Управление приветствиями</li>
+          <li>Пригласительные ссылки</li>
+        </ul>
+        <div class="section-label">Права в группе</div>
+        <ul>
+          <li>Мут до 7 дней (по правилам)</li>
+          <li>Удаление историй</li>
+          <li>Удаление чужих сообщений</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="rank-card rank-3" data-search="ml.moderator младший модератор">
+      <div class="rank-header">
+        <div class="rank-title"><span class="rank-badge">3</span> Ml.Moderator</div>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="rank-body">
+        <div class="section-label">Права в группе</div>
+        <ul>
+          <li>Все прошлые привилегии</li>
+          <li>Бан до 10 дней (по правилам)</li>
+          <li>Мут до 15 дней (по правилам)</li>
+          <li>Кастомный префикс по запросу</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="rank-card rank-4" data-search="moderator модератор">
+      <div class="rank-header">
+        <div class="rank-title"><span class="rank-badge">4</span> Moderator</div>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="rank-body">
+        <div class="section-label">Права на канале</div>
+        <ul>
+          <li>Все прошлые привилегии</li>
+          <li>Бан пользователя (по правилам)</li>
+          <li>Разбан пользователя (по правилам)</li>
+        </ul>
+        <div class="section-label">Права в группе</div>
+        <ul>
+          <li>Размут (по правилам)</li>
+          <li>Разбан (по правилам)</li>
+          <li>Мут до 30 дней (по правилам)</li>
+          <li>Бан до 25 дней (по правилам)</li>
+          <li>Запрос изменения тега ещё раз</li>
+        </ul>
+        <div class="warning">⚠️ Запрещено продавать размуты и разбаны</div>
+      </div>
+    </div>
+
+    <div class="rank-card rank-5" data-search="st.moder старший модератор">
+      <div class="rank-header">
+        <div class="rank-title"><span class="rank-badge">5</span> St.Moder</div>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="rank-body">
+        <div class="section-label">Права на канале</div>
+        <ul>
+          <li>Все прошлые привилегии</li>
+          <li>Редактирование информации о канале</li>
+        </ul>
+        <div class="section-label">Права в группе</div>
+        <ul>
+          <li>Закрепление сообщений</li>
+          <li>Мут до 50 дней (по правилам)</li>
+          <li>Бан до 40 дней (по правилам)</li>
+          <li>Разрешена продажа размутов (с объяснением)</li>
+        </ul>
+        <div class="warning">⚠️ Запрещено продавать разбаны</div>
+      </div>
+    </div>
+
+    <div class="rank-card rank-6" data-search="ml.admin младший админ">
+      <div class="rank-header">
+        <div class="rank-title"><span class="rank-badge">6</span> Ml.Admin</div>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="rank-body">
+        <div class="section-label">Права на канале</div>
+        <ul>
+          <li>Все прошлые привилегии</li>
+          <li>Персональный префикс перед постом</li>
+          <li>Писать посты в канал</li>
+          <li>Скидка 35% на свой проект, 30% на чужой</li>
+        </ul>
+        <div class="section-label">Права в группе</div>
+        <ul>
+          <li>Мут до 90 дней (по правилам)</li>
+          <li>Бан до 80 дней (по правилам)</li>
+          <li>Редактирование профиля группы (с согласованием)</li>
+        </ul>
+        <div class="section-label">Особые права</div>
+        <ul>
+          <li>Добавление админов класса Helper (2 раза)</li>
+        </ul>
+        <div class="warning">⚠️ Скидка активируется при 10 сообщениях в канал в неделю</div>
+        <div class="warning">⚠️ Продажа хелперов и разбана запрещена</div>
+      </div>
+    </div>
+
+    <div class="rank-card rank-7" data-search="admin админ">
+      <div class="rank-header">
+        <div class="rank-title"><span class="rank-badge">7</span> Admin</div>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="rank-body">
+        <div class="section-label">Права на канале</div>
+        <ul>
+          <li>Все прошлые привилегии</li>
+          <li>Редактирование чужих сообщений (с согласованием)</li>
+          <li>Удаление чужих сообщений (с согласованием)</li>
+        </ul>
+        <div class="section-label">Права в группе</div>
+        <ul>
+          <li>Мут до 180 дней (по правилам)</li>
+          <li>Бан до 155 дней (по правилам)</li>
+        </ul>
+        <div class="section-label">Особые права</div>
+        <ul>
+          <li>Скидка 45% на свой проект, 35% на чужой</li>
+        </ul>
+        <div class="warning">⚠️ Скидка активируется при 10 сообщениях в канал в неделю</div>
+      </div>
+    </div>
+
+    <div class="rank-card rank-8" data-search="st.admin старший админ">
+      <div class="rank-header">
+        <div class="rank-title"><span class="rank-badge">8</span> St.Admin</div>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="rank-body">
+        <div class="section-label">Права в группе</div>
+        <ul>
+          <li>Все прошлые привилегии</li>
+          <li>Мут навсегда (по правилам)</li>
+          <li>Бан навсегда (по правилам)</li>
+        </ul>
+        <div class="section-label">Особые права</div>
+        <ul>
+          <li>Скидка 60% на свой проект, 45% на чужой</li>
+          <li>Добавление админов класса St.Helper (2 раза)</li>
+          <li>Префикс без прав двум участникам</li>
+          <li>Изменение своего префикса без ограничений</li>
+          <li>Понижение St.Helper (по причинам)</li>
+        </ul>
+        <div class="warning">⚠️ Скидка активируется при 10 сообщениях в канал в неделю</div>
+        <div class="warning">⚠️ Запрещена продажа привилегий, разбана, префиксов</div>
+      </div>
+    </div>
+
+    <div class="rank-card rank-9" data-search="glava глава судья">
+      <div class="rank-header">
+        <div class="rank-title"><span class="rank-badge">9</span> Glava (Глава, судья)</div>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="rank-body">
+        <div class="section-label">Права в группе</div>
+        <ul>
+          <li>Все прошлые привилегии</li>
+          <li>Префикс двум участникам (только добавление)</li>
+          <li>Добавление правил чата (только добавление)</li>
+        </ul>
+        <div class="section-label">Особые права</div>
+        <ul>
+          <li>Продажа разбана для канала и группы</li>
+          <li>Скидка 70% на свой проект, 60% на чужой</li>
+          <li>Добавление админов класса St.Moderator (2 раза)</li>
+          <li>Приём и отклонение апелляций по тяжким банам/мутам</li>
+          <li>Понижение St.Moderator (по причинам)</li>
+        </ul>
+        <div class="warning">⚠️ Скидка активируется при 10 сообщениях в канал в неделю</div>
+        <div class="warning">⚠️ Запрещена продажа префиксов и привилегий</div>
+      </div>
+    </div>
+
+    <div class="rank-card rank-10" data-search="совлд заместитель">
+      <div class="rank-header">
+        <div class="rank-title"><span class="rank-badge">10</span> Совлд (Заместитель)</div>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="rank-body">
+        <div class="section-label">Особые права</div>
+        <ul>
+          <li>Приём и отклонение согласований</li>
+          <li>Продажа/выдача префиксов (без ограничений)</li>
+          <li>Скидка 80% на свой проект, 75% на чужой</li>
+          <li>Добавление админов класса Glava</li>
+          <li>Повышение до 3 Глав</li>
+          <li>Понижение Glava (по причинам)</li>
+        </ul>
+        <div class="warning">⚠️ Скидка активируется при 10 сообщениях в канал в неделю</div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="punishment-section">
+    <h2>⚖️ Наказания за нарушения</h2>
+
+    <div class="punishment-item">
+      <strong>1. Превышение срока наказания</strong>
+      <span>Замечание → замечание → понижение на 1 ступень</span>
+    </div>
+    <div class="punishment-item">
+      <strong>2. Нерегламентированная продажа размутов</strong>
+      <span>Понижение на 2 ступени</span>
+    </div>
+    <div class="punishment-item">
+      <strong>3. Нерегламентированная продажа разбанов</strong>
+      <span>Лишение прав на 5 дней + возврат на ступень ниже</span>
+    </div>
+    <div class="punishment-item">
+      <strong>4. Варн без объяснения причины</strong>
+      <span>Замечание → замечание → лишение прав на 3 дня</span>
+    </div>
+    <div class="punishment-item">
+      <strong>5. Мут без объяснения</strong>
+      <span>Замечание → лишение привилегий на 4 дня</span>
+    </div>
+    <div class="punishment-item">
+      <strong>6. Бан без объяснения</strong>
+      <span>Замечание → понижение на 2 ступени</span>
+    </div>
+    <div class="punishment-item">
+      <strong>7. Нерегламентированная продажа префиксов</strong>
+      <span>Понижение на 2 ступени</span>
+    </div>
+    <div class="punishment-item">
+      <strong>8. Продажа привилегий</strong>
+      <span>Лишение привилегий на 4 ступени</span>
+    </div>
+  </div>
+
+  <footer>
+    Устав Администрации · Сообщество Noallay
+  </footer>
+</div>
+
+<script>
+  let audioCtx = null;
+  function playClick() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(440, audioCtx.currentTime + 0.08);
+      gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.12);
+    } catch (e) {}
+  }
+
+  // Аккордеон + звук
+  document.querySelectorAll('.rank-header').forEach(header => {
+    header.addEventListener('click', () => {
+      playClick();
+      header.parentElement.classList.toggle('open');
+    });
+  });
+
+  // Поиск
+  document.getElementById('search').addEventListener('input', (e) => {
+    const query = e.target.value.toLowerCase();
+    document.querySelectorAll('.rank-card').forEach(card => {
+      const text = card.textContent.toLowerCase() + ' ' + (card.dataset.search || '');
+      card.style.display = text.includes(query) ? 'block' : 'none';
+    });
+  });
+</script>
+</body>
+</html>
