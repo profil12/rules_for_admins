@@ -161,7 +161,7 @@ let loginPoll = null;
 document.getElementById('loginSubmit').addEventListener('click', async () => {
   playClick();
   try {
-    const res = await fetch(`${WORKER_URL}/create-token`);
+    const res = await fetch(`${WORKER_URL}/create-token`, { cache: 'no-store' });
     const { token } = await res.json();
     if (!token) { alert('Ошибка создания токена'); return; }
 
@@ -176,7 +176,7 @@ document.getElementById('loginSubmit').addEventListener('click', async () => {
         return;
       }
       try {
-        const r = await fetch(`${WORKER_URL}/check-token?token=${token}`);
+        const r = await fetch(`${WORKER_URL}/check-token?token=${token}`, { cache: 'no-store' });
         const data = await r.json();
         if (data.status === 'confirmed') {
           clearInterval(loginPoll);
@@ -228,7 +228,7 @@ document.getElementById('loginCancel').addEventListener('click', () => {
 
 async function updateAdminStats() {
   try {
-    const res = await fetch(`${WORKER_URL}/stats`);
+    const res = await fetch(`${WORKER_URL}/stats?t=${Date.now()}`, { cache: 'no-store' });
     const data = await res.json();
     document.getElementById('statUsers').textContent = data.users || 0;
     document.getElementById('statRegistered').textContent = data.registered || 0;
@@ -336,9 +336,16 @@ function attachSwipe(inner, card, onSwipe) {
 
 async function fetchReviews() {
   try {
-    const res = await fetch(`${WORKER_URL}/reviews`);
+    const res = await fetch(`${WORKER_URL}/reviews?t=${Date.now()}`, { cache: 'no-store' });
     const data = await res.json();
     return data.reviews || [];
+  } catch (e) { return []; }
+}
+async function fetchQuestions() {
+  try {
+    const res = await fetch(`${WORKER_URL}/questions?t=${Date.now()}`, { cache: 'no-store' });
+    const data = await res.json();
+    return data.questions || [];
   } catch (e) { return []; }
 }
 async function saveReview(review) {
@@ -347,6 +354,16 @@ async function saveReview(review) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(review)
     });
+    await new Promise(r => setTimeout(r, 500));
+  } catch (e) {}
+}
+async function saveQuestionRemote(question) {
+  try {
+    await fetch(`${WORKER_URL}/questions`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(question)
+    });
+    await new Promise(r => setTimeout(r, 500));
   } catch (e) {}
 }
 async function updateReview(id, data) {
@@ -355,24 +372,13 @@ async function updateReview(id, data) {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
+    await new Promise(r => setTimeout(r, 300));
   } catch (e) {}
 }
 async function deleteReview(id) {
-  try { await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'DELETE' }); } catch (e) {}
-}
-async function fetchQuestions() {
   try {
-    const res = await fetch(`${WORKER_URL}/questions`);
-    const data = await res.json();
-    return data.questions || [];
-  } catch (e) { return []; }
-}
-async function saveQuestionRemote(question) {
-  try {
-    await fetch(`${WORKER_URL}/questions`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(question)
-    });
+    await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'DELETE' });
+    await new Promise(r => setTimeout(r, 300));
   } catch (e) {}
 }
 async function updateQuestion(id, data) {
@@ -381,10 +387,14 @@ async function updateQuestion(id, data) {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
+    await new Promise(r => setTimeout(r, 300));
   } catch (e) {}
 }
 async function deleteQuestion(id) {
-  try { await fetch(`${WORKER_URL}/questions/${id}`, { method: 'DELETE' }); } catch (e) {}
+  try {
+    await fetch(`${WORKER_URL}/questions/${id}`, { method: 'DELETE' });
+    await new Promise(r => setTimeout(r, 300));
+  } catch (e) {}
 }
 
 async function renderReviews() {
@@ -769,14 +779,24 @@ document.getElementById('reviewSubmit').addEventListener('click', async () => {
   const text = document.getElementById('reviewText').value.trim();
   if (!text) { alert('Напишите отзыв, пожалуйста!'); return; }
   if (!reviewRating) { alert('Поставьте оценку от 1 до 6 звёзд!'); return; }
+  const btn = document.getElementById('reviewSubmit');
+  btn.disabled = true;
+  btn.textContent = '⏳ Отправка...';
   const nick = getProfileNick() || 'Гость';
   await saveReview({ owner: userId, nick, rating: reviewRating, text, comments: [] });
   document.getElementById('reviewText').value = '';
   const ratingGiven = reviewRating;
   reviewRating = 0;
   document.querySelectorAll('#reviewStars .star').forEach(s => s.classList.remove('active'));
+
+  await new Promise(r => setTimeout(r, 300));
   await renderReviews();
   await renderMyReviews();
+  await renderQuestions();
+  await renderMyQuestions();
+
+  btn.disabled = false;
+  btn.textContent = 'Отправить отзыв';
 
   if (ratingGiven >= 5) {
     launchConfetti();
@@ -828,13 +848,48 @@ document.getElementById('confirmNo').addEventListener('click', () => {
 });
 
 async function saveQuestion(q) {
+  const btn = document.getElementById('questionSubmit');
+  btn.disabled = true;
+  btn.textContent = '⏳ Отправка...';
   await saveQuestionRemote({ owner: userId, ...q, comments: [] });
   document.getElementById('questionText').value = '';
   questionImportance = 0;
   document.querySelectorAll('#questionBugs .bug').forEach(b => b.classList.remove('active'));
+
+  await new Promise(r => setTimeout(r, 300));
   await renderQuestions();
   await renderMyQuestions();
+  await renderReviews();
+  await renderMyReviews();
+
+  btn.disabled = false;
+  btn.textContent = 'Отправить вопрос';
 }
+
+document.getElementById('refreshBtn')?.addEventListener('click', async () => {
+  playClick();
+  const btn = document.getElementById('refreshBtn');
+  btn.textContent = '⏳ Обновление...';
+  btn.disabled = true;
+  await renderReviews();
+  await renderQuestions();
+  await renderMyReviews();
+  await renderMyQuestions();
+  btn.textContent = '🔄 Обновить';
+  btn.disabled = false;
+});
+document.getElementById('refreshQuestionsBtn')?.addEventListener('click', async () => {
+  playClick();
+  const btn = document.getElementById('refreshQuestionsBtn');
+  btn.textContent = '⏳ Обновление...';
+  btn.disabled = true;
+  await renderReviews();
+  await renderQuestions();
+  await renderMyReviews();
+  await renderMyQuestions();
+  btn.textContent = '🔄 Обновить';
+  btn.disabled = false;
+});
 
 let refreshInterval = null;
 
@@ -863,35 +918,12 @@ document.addEventListener('visibilitychange', async () => {
   }
 });
 
-function addRefreshButton() {
-  const reviewsSection = document.querySelector('.section.reviews');
-  if (!reviewsSection) return;
-  const btn = document.createElement('button');
-  btn.className = 'btn small';
-  btn.style.marginTop = '10px';
-  btn.textContent = '🔄 Обновить';
-  btn.addEventListener('click', async () => {
-    playClick();
-    btn.textContent = '⏳ Обновление...';
-    await renderReviews();
-    await renderQuestions();
-    await renderMyReviews();
-    await renderMyQuestions();
-    if (document.getElementById('adminSection').style.display === 'block') {
-      await updateAdminStats();
-    }
-    btn.textContent = '🔄 Обновить';
-  });
-  reviewsSection.appendChild(btn);
-}
-
 renderStaff();
 renderReviews();
 renderQuestions();
 renderMyReviews();
 renderMyQuestions();
 updateAdminStats();
-addRefreshButton();
 startAutoRefresh();
 
 if (localStorage.getItem('prgram_logged_in') === 'true' && getProfileNick() === '@Programvlast') {
