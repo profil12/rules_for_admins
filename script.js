@@ -17,6 +17,9 @@ function playClick() {
   } catch (e) {}
 }
 
+const WORKER_URL = 'https://prgram-auth.pen819840.workers.dev';
+const BOT_USERNAME = 'Vhod_on_site_bot';
+
 function getStore(key) {
   try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { return []; }
 }
@@ -53,6 +56,16 @@ const ADMIN_LIST = {
   '@JohnDaveyHarrs': { role: 'St.Admin', emoji: '🛡️', roleClass: 'st-admin' },
 };
 
+const STAFF_ORDER = [
+  '@Programvlast',
+  '@Jester528',
+  '@snake_499',
+  '@kitiketeti',
+  '@Zhngdnsk',
+  '@phoenixxpo',
+  '@JohnDaveyHarrs',
+];
+
 function getAdminInfo(nick) {
   if (!nick) return null;
   const key = nick.startsWith('@') ? nick : '@' + nick;
@@ -68,6 +81,25 @@ function getStatusEmoji(nick) {
 }
 function setStatusEmoji(nick, emoji) {
   localStorage.setItem('prgram_emoji_' + nick, emoji);
+}
+
+function renderStaff() {
+  const grid = document.querySelector('.staff-grid');
+  if (!grid) return;
+  grid.innerHTML = STAFF_ORDER.map(nick => {
+    const info = getAdminInfo(nick);
+    if (!info) return '';
+    const emoji = getStatusEmoji(nick) || info.emoji;
+    return `
+      <div class="staff-card">
+        <div class="staff-avatar">${emoji}</div>
+        <div class="staff-info">
+          <div class="staff-nick">${escapeHtml(nick)}</div>
+          <div class="staff-role ${info.roleClass}">${info.role}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 const burgerBtn = document.getElementById('burgerBtn');
@@ -101,7 +133,6 @@ document.getElementById('profileBtn').addEventListener('click', () => {
     return;
   }
   document.getElementById('profileNickInput').value = getProfileNick();
-
   const info = getAdminInfo(getProfileNick());
   const group = document.getElementById('statusEmojiGroup');
   if (info) {
@@ -125,14 +156,12 @@ document.getElementById('profileSave').addEventListener('click', () => {
     setStatusEmoji(nick, emoji);
   }
   profileModal.classList.remove('show');
+  renderStaff();
   renderReviews();
   renderQuestions();
   renderMyReviews();
   renderMyQuestions();
 });
-
-const WORKER_URL = 'https://prgram-auth.pen819840.workers.dev';
-const BOT_USERNAME = 'Vhod_on_site_bot';
 
 let loginPoll = null;
 
@@ -176,6 +205,7 @@ document.getElementById('loginSubmit').addEventListener('click', async () => {
             document.getElementById('adminLink').style.display = 'block';
             updateAdminStats();
           }
+          renderStaff();
           renderReviews();
           renderQuestions();
         }
@@ -192,13 +222,14 @@ document.getElementById('loginCancel').addEventListener('click', () => {
   document.getElementById('loginModal').classList.remove('show');
 });
 
-function updateAdminStats() {
-  const users = getStore('prgram_users');
-  const registered = getStore('prgram_registered');
-  const online = getStore('prgram_online');
-  document.getElementById('statUsers').textContent = users.length || 1;
-  document.getElementById('statRegistered').textContent = registered.length || 1;
-  document.getElementById('statOnline').textContent = online.length || 1;
+async function updateAdminStats() {
+  try {
+    const res = await fetch(`${WORKER_URL}/stats`);
+    const data = await res.json();
+    document.getElementById('statUsers').textContent = data.users || 0;
+    document.getElementById('statRegistered').textContent = data.registered || 0;
+    document.getElementById('statOnline').textContent = data.online || 0;
+  } catch (e) {}
 }
 
 document.querySelectorAll('.rank-header').forEach(header => {
@@ -272,7 +303,6 @@ function launchConfetti() {
   animate();
 }
 
-
 function attachSwipe(inner, card, onSwipe) {
   let startX = 0, startY = 0, swiping = false;
   card.addEventListener('touchstart', (e) => {
@@ -307,9 +337,70 @@ function nickWithStatus(nick) {
   return `${emoji} ${escapeHtml(nick)} <span class="status-tag ${info.roleClass}">${info.role}</span>`;
 }
 
-function renderReviews() {
+async function fetchReviews() {
+  try {
+    const res = await fetch(`${WORKER_URL}/reviews`);
+    const data = await res.json();
+    return data.reviews || [];
+  } catch (e) { return []; }
+}
+async function saveReview(review) {
+  try {
+    await fetch(`${WORKER_URL}/reviews`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(review)
+    });
+  } catch (e) {}
+}
+async function updateReview(id, data) {
+  try {
+    await fetch(`${WORKER_URL}/reviews/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+  } catch (e) {}
+}
+async function deleteReview(id) {
+  try {
+    await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'DELETE' });
+  } catch (e) {}
+}
+async function fetchQuestions() {
+  try {
+    const res = await fetch(`${WORKER_URL}/questions`);
+    const data = await res.json();
+    return data.questions || [];
+  } catch (e) { return []; }
+}
+async function saveQuestionRemote(question) {
+  try {
+    await fetch(`${WORKER_URL}/questions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(question)
+    });
+  } catch (e) {}
+}
+async function updateQuestion(id, data) {
+  try {
+    await fetch(`${WORKER_URL}/questions/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+  } catch (e) {}
+}
+async function deleteQuestion(id) {
+  try {
+    await fetch(`${WORKER_URL}/questions/${id}`, { method: 'DELETE' });
+  } catch (e) {}
+}
+
+async function renderReviews() {
   const list = document.getElementById('reviewList');
-  const reviews = getStore('prgram_reviews');
+  const reviews = await fetchReviews();
   if (!reviews.length) {
     list.innerHTML = '<div class="no-reviews">Пока нет отзывов. Будьте первым! 🌟</div>';
     return;
@@ -380,27 +471,28 @@ function renderReviews() {
   });
 
   list.querySelectorAll('[data-r-comment-btn]').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       playClick();
       const id = btn.dataset.rCommentBtn;
       const card = btn.closest('.review-item');
       const text = card.querySelector(`[data-r-comment-input="${id}"]`).value.trim();
       if (!text) { alert('Напишите комментарий!'); return; }
       const nick = getProfileNick() || 'Гость';
-      const reviews = getStore('prgram_reviews');
+      const reviews = await fetchReviews();
       const rev = reviews.find(x => x.id === id);
       if (!rev) return;
       rev.comments = rev.comments || [];
       rev.comments.push({ id: 'c_' + Date.now(), nick, text, date: Date.now() });
-      setStore('prgram_reviews', reviews);
-      renderReviews(); renderMyReviews();
+      await updateReview(id, { comments: rev.comments });
+      await renderReviews();
+      await renderMyReviews();
       const nb = document.querySelector(`[data-comments="${id}"]`);
       if (nb) nb.classList.add('show');
     });
   });
 
   list.querySelectorAll('[data-c-reply-btn]').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       playClick();
       const cid = btn.dataset.cReplyBtn;
       const cc = btn.closest('.comment-item');
@@ -410,22 +502,23 @@ function renderReviews() {
       const replyTo = cc.querySelector(`[data-c-reply-to="${cid}"]`).value.trim();
       if (!text) { alert('Напишите ответ!'); return; }
       const nick = getProfileNick() || 'Гость';
-      const reviews = getStore('prgram_reviews');
+      const reviews = await fetchReviews();
       const rev = reviews.find(x => x.id === rid);
       if (!rev) return;
       rev.comments = rev.comments || [];
       rev.comments.push({ id: 'c_' + Date.now(), nick, text, replyTo, date: Date.now() });
-      setStore('prgram_reviews', reviews);
-      renderReviews(); renderMyReviews();
+      await updateReview(rid, { comments: rev.comments });
+      await renderReviews();
+      await renderMyReviews();
       const nb = document.querySelector(`[data-comments="${rid}"]`);
       if (nb) nb.classList.add('show');
     });
   });
 }
 
-function renderQuestions() {
+async function renderQuestions() {
   const list = document.getElementById('questionList');
-  const questions = getStore('prgram_questions');
+  const questions = await fetchQuestions();
   if (!questions.length) {
     list.innerHTML = '<div class="no-reviews">Пока нет вопросов. Задайте первый! ❓</div>';
     return;
@@ -497,27 +590,28 @@ function renderQuestions() {
   });
 
   list.querySelectorAll('[data-q-comment-btn]').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       playClick();
       const id = btn.dataset.qCommentBtn;
       const card = btn.closest('.question-item');
       const text = card.querySelector(`[data-q-comment-input="${id}"]`).value.trim();
       if (!text) { alert('Напишите комментарий!'); return; }
       const nick = getProfileNick() || 'Гость';
-      const questions = getStore('prgram_questions');
+      const questions = await fetchQuestions();
       const q = questions.find(x => x.id === id);
       if (!q) return;
       q.comments = q.comments || [];
       q.comments.push({ id: 'c_' + Date.now(), nick, text, date: Date.now() });
-      setStore('prgram_questions', questions);
-      renderQuestions(); renderMyQuestions();
+      await updateQuestion(id, { comments: q.comments });
+      await renderQuestions();
+      await renderMyQuestions();
       const nb = document.querySelector(`[data-qcomments="${id}"]`);
       if (nb) nb.classList.add('show');
     });
   });
 
   list.querySelectorAll('[data-cq-reply-btn]').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       playClick();
       const cid = btn.dataset.cqReplyBtn;
       const cc = btn.closest('.comment-item');
@@ -527,22 +621,24 @@ function renderQuestions() {
       const replyTo = cc.querySelector(`[data-cq-reply-to="${cid}"]`).value.trim();
       if (!text) { alert('Напишите ответ!'); return; }
       const nick = getProfileNick() || 'Гость';
-      const questions = getStore('prgram_questions');
+      const questions = await fetchQuestions();
       const q = questions.find(x => x.id === qid);
       if (!q) return;
       q.comments = q.comments || [];
       q.comments.push({ id: 'c_' + Date.now(), nick, text, replyTo, date: Date.now() });
-      setStore('prgram_questions', questions);
-      renderQuestions(); renderMyQuestions();
+      await updateQuestion(qid, { comments: q.comments });
+      await renderQuestions();
+      await renderMyQuestions();
       const nb = document.querySelector(`[data-qcomments="${qid}"]`);
       if (nb) nb.classList.add('show');
     });
   });
 }
 
-function renderMyReviews() {
+async function renderMyReviews() {
   const box = document.getElementById('myReviewsList');
-  const reviews = getStore('prgram_reviews').filter(r => r.owner === userId);
+  const all = await fetchReviews();
+  const reviews = all.filter(r => r.owner === userId);
   if (!reviews.length) {
     box.innerHTML = '<div class="no-reviews">Вы ещё не оставляли отзывов.</div>';
     return;
@@ -571,50 +667,45 @@ function renderMyReviews() {
 
   box.querySelectorAll('[data-edit-stars]').forEach(starBox => {
     starBox.querySelectorAll('.star').forEach(star => {
-      star.addEventListener('click', () => {
+      star.addEventListener('click', async () => {
         playClick();
         const val = parseInt(star.dataset.value);
         const id = starBox.dataset.editStars;
-        const reviews = getStore('prgram_reviews');
-        const rev = reviews.find(x => x.id === id);
-        if (!rev) return;
-        rev.rating = val;
-        setStore('prgram_reviews', reviews);
-        renderMyReviews(); renderReviews();
+        await updateReview(id, { rating: val });
+        await renderMyReviews();
+        await renderReviews();
       });
     });
   });
 
   box.querySelectorAll('[data-save-review]').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       playClick();
       const id = btn.dataset.saveReview;
       const text = box.querySelector(`[data-edit-text="${id}"]`).value.trim();
       if (!text) { alert('Текст не может быть пустым!'); return; }
-      const reviews = getStore('prgram_reviews');
-      const rev = reviews.find(x => x.id === id);
-      if (!rev) return;
-      rev.text = text;
-      setStore('prgram_reviews', reviews);
-      renderMyReviews(); renderReviews();
+      await updateReview(id, { text });
+      await renderMyReviews();
+      await renderReviews();
     });
   });
 
   box.querySelectorAll('[data-del-review]').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       playClick();
       if (!confirm('Удалить этот отзыв?')) return;
       const id = btn.dataset.delReview;
-      const reviews = getStore('prgram_reviews').filter(x => x.id !== id);
-      setStore('prgram_reviews', reviews);
-      renderMyReviews(); renderReviews();
+      await deleteReview(id);
+      await renderMyReviews();
+      await renderReviews();
     });
   });
 }
 
-function renderMyQuestions() {
+async function renderMyQuestions() {
   const box = document.getElementById('myQuestionsList');
-  const questions = getStore('prgram_questions').filter(q => q.owner === userId);
+  const all = await fetchQuestions();
+  const questions = all.filter(q => q.owner === userId);
   if (!questions.length) {
     box.innerHTML = '<div class="no-reviews">Вы ещё не задавали вопросов.</div>';
     return;
@@ -644,62 +735,59 @@ function renderMyQuestions() {
 
   box.querySelectorAll('[data-edit-bugs]').forEach(bugBox => {
     bugBox.querySelectorAll('.bug').forEach(bug => {
-      bug.addEventListener('click', () => {
+      bug.addEventListener('click', async () => {
         playClick();
         const val = parseInt(bug.dataset.value);
         const id = bugBox.dataset.editBugs;
-        const questions = getStore('prgram_questions');
+        const questions = await fetchQuestions();
         const q = questions.find(x => x.id === id);
         if (!q) return;
-        q.importance = val;
-        if (val < 5) q.urgent = false;
-        setStore('prgram_questions', questions);
-        renderMyQuestions(); renderQuestions();
+        const data = { importance: val };
+        if (val < 5) data.urgent = false;
+        await updateQuestion(id, data);
+        await renderMyQuestions();
+        await renderQuestions();
       });
     });
   });
 
   box.querySelectorAll('[data-save-question]').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       playClick();
       const id = btn.dataset.saveQuestion;
       const text = box.querySelector(`[data-edit-qtext="${id}"]`).value.trim();
       if (!text) { alert('Текст не может быть пустым!'); return; }
-      const questions = getStore('prgram_questions');
-      const q = questions.find(x => x.id === id);
-      if (!q) return;
-      q.text = text;
-      setStore('prgram_questions', questions);
-      renderMyQuestions(); renderQuestions();
+      await updateQuestion(id, { text });
+      await renderMyQuestions();
+      await renderQuestions();
     });
   });
 
   box.querySelectorAll('[data-del-question]').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       playClick();
       if (!confirm('Удалить этот вопрос?')) return;
       const id = btn.dataset.delQuestion;
-      const questions = getStore('prgram_questions').filter(x => x.id !== id);
-      setStore('prgram_questions', questions);
-      renderMyQuestions(); renderQuestions();
+      await deleteQuestion(id);
+      await renderMyQuestions();
+      await renderQuestions();
     });
   });
 }
 
-document.getElementById('reviewSubmit').addEventListener('click', () => {
+document.getElementById('reviewSubmit').addEventListener('click', async () => {
   playClick();
   const text = document.getElementById('reviewText').value.trim();
   if (!text) { alert('Напишите отзыв, пожалуйста!'); return; }
   if (!reviewRating) { alert('Поставьте оценку от 1 до 6 звёзд!'); return; }
   const nick = getProfileNick() || 'Гость';
-  const reviews = getStore('prgram_reviews');
-  reviews.unshift({ id: 'rev_' + Date.now(), owner: userId, nick, rating: reviewRating, text, comments: [], date: Date.now() });
-  setStore('prgram_reviews', reviews);
+  await saveReview({ owner: userId, nick, rating: reviewRating, text, comments: [] });
   document.getElementById('reviewText').value = '';
   const ratingGiven = reviewRating;
   reviewRating = 0;
   document.querySelectorAll('#reviewStars .star').forEach(s => s.classList.remove('active'));
-  renderReviews(); renderMyReviews();
+  await renderReviews();
+  await renderMyReviews();
 
   if (ratingGiven >= 5) {
     launchConfetti();
@@ -750,16 +838,16 @@ document.getElementById('confirmNo').addEventListener('click', () => {
   }
 });
 
-function saveQuestion(q) {
-  const questions = getStore('prgram_questions');
-  questions.unshift({ id: 'q_' + Date.now(), owner: userId, ...q, comments: [], date: Date.now() });
-  setStore('prgram_questions', questions);
+async function saveQuestion(q) {
+  await saveQuestionRemote({ owner: userId, ...q, comments: [] });
   document.getElementById('questionText').value = '';
   questionImportance = 0;
   document.querySelectorAll('#questionBugs .bug').forEach(b => b.classList.remove('active'));
-  renderQuestions(); renderMyQuestions();
+  await renderQuestions();
+  await renderMyQuestions();
 }
 
+renderStaff();
 renderReviews();
 renderQuestions();
 renderMyReviews();
