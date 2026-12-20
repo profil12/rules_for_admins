@@ -61,7 +61,6 @@
         <div class="warning">⚠️ Повторная заявка на хелперку не рассматривается</div>
       </div>
     </div>
-
     <div class="rank-card rank-2" data-search="st.helper старший хелпер">
       <div class="rank-header"><div class="rank-title"><span class="rank-badge">2</span> St.Helper</div><span class="chevron">▼</span></div>
       <div class="rank-body">
@@ -71,7 +70,6 @@
         <ul><li>Мут до 7 дней (по правилам)</li><li>Удаление историй</li><li>Удаление чужих сообщений</li></ul>
       </div>
     </div>
-
     <div class="rank-card rank-3" data-search="ml.moderator младший модератор">
       <div class="rank-header"><div class="rank-title"><span class="rank-badge">3</span> Ml.Moderator</div><span class="chevron">▼</span></div>
       <div class="rank-body">
@@ -79,7 +77,6 @@
         <ul><li>Все прошлые привилегии</li><li>Бан до 10 дней (по правилам)</li><li>Мут до 15 дней (по правилам)</li><li>Кастомный префикс по запросу</li></ul>
       </div>
     </div>
-
     <div class="rank-card rank-4" data-search="moderator модератор">
       <div class="rank-header"><div class="rank-title"><span class="rank-badge">4</span> Moderator</div><span class="chevron">▼</span></div>
       <div class="rank-body">
@@ -90,7 +87,6 @@
         <div class="warning">⚠️ Запрещено продавать размуты и разбаны</div>
       </div>
     </div>
-
     <div class="rank-card rank-5" data-search="st.moder старший модератор">
       <div class="rank-header"><div class="rank-title"><span class="rank-badge">5</span> St.Moder</div><span class="chevron">▼</span></div>
       <div class="rank-body">
@@ -101,7 +97,6 @@
         <div class="warning">⚠️ Запрещено продавать разбаны</div>
       </div>
     </div>
-
     <div class="rank-card rank-6" data-search="ml.admin младший админ">
       <div class="rank-header"><div class="rank-title"><span class="rank-badge">6</span> Ml.Admin</div><span class="chevron">▼</span></div>
       <div class="rank-body">
@@ -115,7 +110,6 @@
         <div class="warning">⚠️ Продажа хелперов и разбана запрещена</div>
       </div>
     </div>
-
     <div class="rank-card rank-7" data-search="admin админ">
       <div class="rank-header"><div class="rank-title"><span class="rank-badge">7</span> Admin</div><span class="chevron">▼</span></div>
       <div class="rank-body">
@@ -128,7 +122,6 @@
         <div class="warning">⚠️ Скидка активируется при 10 сообщениях в канал в неделю</div>
       </div>
     </div>
-
     <div class="rank-card rank-8" data-search="st.admin старший админ">
       <div class="rank-header"><div class="rank-title"><span class="rank-badge">8</span> St.Admin</div><span class="chevron">▼</span></div>
       <div class="rank-body">
@@ -140,7 +133,6 @@
         <div class="warning">⚠️ Запрещена продажа привилегий, разбана, префиксов</div>
       </div>
     </div>
-
     <div class="rank-card rank-9" data-search="glava глава судья">
       <div class="rank-header"><div class="rank-title"><span class="rank-badge">9</span> Glava (Глава, судья)</div><span class="chevron">▼</span></div>
       <div class="rank-body">
@@ -152,7 +144,6 @@
         <div class="warning">⚠️ Запрещена продажа префиксов и привилегий</div>
       </div>
     </div>
-
     <div class="rank-card rank-10" data-search="совлд заместитель">
       <div class="rank-header"><div class="rank-title"><span class="rank-badge">10</span> Совлд (Заместитель)</div><span class="chevron">▼</span></div>
       <div class="rank-body">
@@ -261,18 +252,9 @@
   <div class="section admin" id="adminSection" style="display:none;">
     <h2>📊 Администрирование</h2>
     <div class="admin-stats">
-      <div class="stat-card">
-        <div class="stat-value" id="statUsers">0</div>
-        <div class="stat-label">Пользователей зашло</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value" id="statRegistered">0</div>
-        <div class="stat-label">Зарегистрированных</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value" id="statOnline">0</div>
-        <div class="stat-label">Сейчас онлайн</div>
-      </div>
+      <div class="stat-card"><div class="stat-value" id="statUsers">0</div><div class="stat-label">Пользователей зашло</div></div>
+      <div class="stat-card"><div class="stat-value" id="statRegistered">0</div><div class="stat-label">Зарегистрированных</div></div>
+      <div class="stat-card"><div class="stat-value" id="statOnline">0</div><div class="stat-label">Сейчас онлайн</div></div>
     </div>
   </div>
 
@@ -284,8 +266,22 @@
     <h3>👤 Мой профиль</h3>
     <div class="form-group">
       <label>Ваш ник / юзернейм</label>
-      <input class="form-input" id="profileNickInput" placeholder="@Noallay">
-      <div class="hint">Желательно добавьте ваш юзернейм из телеграмма</div>
+      <input class="form-input" id="profileNickInput" placeholder="@Noallay" readonly>
+      <div class="hint">Ник фиксируется при входе через Telegram</div>
+    </div>
+    <div class="form-group" id="statusEmojiGroup" style="display:none;">
+      <label>Эмодзи статуса</label>
+      <select class="form-input" id="statusEmojiSelect">
+        <option value="🛡️">🛡️ Щит</option>
+        <option value="⭐">⭐ Звезда</option>
+        <option value="👑">👑 Корона</option>
+        <option value="🔥">🔥 Огонь</option>
+        <option value="💎">💎 Алмаз</option>
+        <option value="⚡">⚡ Молния</option>
+        <option value="🌙">🌙 Луна</option>
+        <option value="☀️">☀️ Солнце</option>
+      </select>
+      <div class="hint">Только для администраторов</div>
     </div>
     <div class="modal-actions">
       <button class="btn ghost small" id="profileCancel">Отмена</button>
