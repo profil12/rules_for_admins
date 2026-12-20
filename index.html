@@ -214,7 +214,11 @@
       <label>Ваш отзыв</label>
       <textarea class="form-textarea" id="reviewText" placeholder="Напишите ваш отзыв о сайте и сообществе..."></textarea>
     </div>
-    <button class="btn" id="reviewSubmit">Отправить отзыв</button>
+    <div class="form-actions">
+      <button class="btn" id="reviewSubmit">Отправить отзыв</button>
+      <button class="btn ghost" id="refreshBtn" title="Обновить отзывы и вопросы">🔄 Обновить</button>
+      <span class="auto-refresh-status" id="autoRefreshStatus">Автообновление: вкл (10 с)</span>
+    </div>
     <div class="review-list" id="reviewList"></div>
     <p class="hint" style="margin-top:16px; text-align:center;">Оставьте нам свой отзыв о сайте так и о сообществе в целом. Он нам помогает делать нас лучше.</p>
   </div>
@@ -239,7 +243,10 @@
       <label>Ваш вопрос или предложение</label>
       <textarea class="form-textarea" id="questionText" placeholder="Задайте ваш вопрос или напишите ваше предложение..."></textarea>
     </div>
-    <button class="btn" id="questionSubmit">Отправить вопрос</button>
+    <div class="form-actions">
+      <button class="btn" id="questionSubmit">Отправить вопрос</button>
+      <button class="btn ghost" id="refreshQuestionsBtn" title="Обновить вопросы">🔄 Обновить</button>
+    </div>
     <div class="question-list" id="questionList"></div>
     <p class="hint" style="margin-top:16px; text-align:center;">Задайте ваш вопрос или напишите ваше предложение. Мы постараемся его рассмотреть в ближайшее время.</p>
   </div>
