@@ -354,7 +354,6 @@ async function saveReview(review) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(review)
     });
-    await new Promise(r => setTimeout(r, 500));
   } catch (e) {}
 }
 async function saveQuestionRemote(question) {
@@ -363,7 +362,6 @@ async function saveQuestionRemote(question) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(question)
     });
-    await new Promise(r => setTimeout(r, 500));
   } catch (e) {}
 }
 async function updateReview(id, data) {
@@ -372,14 +370,10 @@ async function updateReview(id, data) {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
-    await new Promise(r => setTimeout(r, 300));
   } catch (e) {}
 }
 async function deleteReview(id) {
-  try {
-    await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'DELETE' });
-    await new Promise(r => setTimeout(r, 300));
-  } catch (e) {}
+  try { await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'DELETE' }); } catch (e) {}
 }
 async function updateQuestion(id, data) {
   try {
@@ -387,14 +381,10 @@ async function updateQuestion(id, data) {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
-    await new Promise(r => setTimeout(r, 300));
   } catch (e) {}
 }
 async function deleteQuestion(id) {
-  try {
-    await fetch(`${WORKER_URL}/questions/${id}`, { method: 'DELETE' });
-    await new Promise(r => setTimeout(r, 300));
-  } catch (e) {}
+  try { await fetch(`${WORKER_URL}/questions/${id}`, { method: 'DELETE' }); } catch (e) {}
 }
 
 async function renderReviews() {
@@ -789,11 +779,8 @@ document.getElementById('reviewSubmit').addEventListener('click', async () => {
   reviewRating = 0;
   document.querySelectorAll('#reviewStars .star').forEach(s => s.classList.remove('active'));
 
-  await new Promise(r => setTimeout(r, 300));
   await renderReviews();
   await renderMyReviews();
-  await renderQuestions();
-  await renderMyQuestions();
 
   btn.disabled = false;
   btn.textContent = 'Отправить отзыв';
@@ -856,11 +843,8 @@ async function saveQuestion(q) {
   questionImportance = 0;
   document.querySelectorAll('#questionBugs .bug').forEach(b => b.classList.remove('active'));
 
-  await new Promise(r => setTimeout(r, 300));
   await renderQuestions();
   await renderMyQuestions();
-  await renderReviews();
-  await renderMyReviews();
 
   btn.disabled = false;
   btn.textContent = 'Отправить вопрос';
@@ -891,40 +875,12 @@ document.getElementById('refreshQuestionsBtn')?.addEventListener('click', async 
   btn.disabled = false;
 });
 
-let refreshInterval = null;
-
-function startAutoRefresh() {
-  if (refreshInterval) clearInterval(refreshInterval);
-  refreshInterval = setInterval(async () => {
-    await renderReviews();
-    await renderQuestions();
-    await renderMyReviews();
-    await renderMyQuestions();
-    if (document.getElementById('adminSection').style.display === 'block') {
-      await updateAdminStats();
-    }
-  }, 10000);
-}
-
-document.addEventListener('visibilitychange', async () => {
-  if (!document.hidden) {
-    await renderReviews();
-    await renderQuestions();
-    await renderMyReviews();
-    await renderMyQuestions();
-    if (document.getElementById('adminSection').style.display === 'block') {
-      await updateAdminStats();
-    }
-  }
-});
-
 renderStaff();
 renderReviews();
 renderQuestions();
 renderMyReviews();
 renderMyQuestions();
 updateAdminStats();
-startAutoRefresh();
 
 if (localStorage.getItem('prgram_logged_in') === 'true' && getProfileNick() === '@Programvlast') {
   document.getElementById('adminSection').style.display = 'block';
