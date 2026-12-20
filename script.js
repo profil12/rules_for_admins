@@ -1,3 +1,4 @@
+
 let audioCtx = null;
 function playClick() {
   try {
@@ -38,6 +39,7 @@ if (!userId) {
   localStorage.setItem('prgram_user_id', userId);
 }
 
+
 function getProfileNick() { return localStorage.getItem('prgram_nick') || ''; }
 function setProfileNick(n) { localStorage.setItem('prgram_nick', n); }
 function updateProfileDisplay() {
@@ -57,13 +59,8 @@ const ADMIN_LIST = {
 };
 
 const STAFF_ORDER = [
-  '@Programvlast',
-  '@Jester528',
-  '@snake_499',
-  '@kitiketeti',
-  '@Zhngdnsk',
-  '@phoenixxpo',
-  '@JohnDaveyHarrs',
+  '@Programvlast', '@Jester528', '@snake_499', '@kitiketeti',
+  '@Zhngdnsk', '@phoenixxpo', '@JohnDaveyHarrs',
 ];
 
 function getAdminInfo(nick) {
@@ -81,6 +78,20 @@ function getStatusEmoji(nick) {
 }
 function setStatusEmoji(nick, emoji) {
   localStorage.setItem('prgram_emoji_' + nick, emoji);
+}
+
+function getUserStatus(nick) {
+  const info = getAdminInfo(nick);
+  if (info) {
+    const emoji = getStatusEmoji(nick) || info.emoji;
+    return { emoji, role: info.role, roleClass: info.roleClass };
+  }
+  return { emoji: '👤', role: 'Участник', roleClass: 'user' };
+}
+
+function nickWithStatus(nick) {
+  const status = getUserStatus(nick);
+  return `${status.emoji} ${escapeHtml(nick || 'Гость')} <span class="status-tag ${status.roleClass}">${status.role}</span>`;
 }
 
 function renderStaff() {
@@ -193,6 +204,19 @@ document.getElementById('loginSubmit').addEventListener('click', async () => {
           updateProfileDisplay();
           document.getElementById('loginModal').classList.remove('show');
 
+          // Регистрируем в KV
+          try {
+            await fetch(`${WORKER_URL}/register`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                username: data.username || '',
+                id: data.user_id || 0,
+                first_name: data.first_name || ''
+              })
+            });
+          } catch (e) {}
+
           const w = document.getElementById('welcomeOverlay');
           w.classList.add('show');
           setTimeout(() => {
@@ -229,7 +253,9 @@ async function updateAdminStats() {
     document.getElementById('statUsers').textContent = data.users || 0;
     document.getElementById('statRegistered').textContent = data.registered || 0;
     document.getElementById('statOnline').textContent = data.online || 0;
-  } catch (e) {}
+  } catch (e) {
+    console.error('Stats error:', e);
+  }
 }
 
 document.querySelectorAll('.rank-header').forEach(header => {
@@ -303,6 +329,7 @@ function launchConfetti() {
   animate();
 }
 
+// ===== СВАЙП =====
 function attachSwipe(inner, card, onSwipe) {
   let startX = 0, startY = 0, swiping = false;
   card.addEventListener('touchstart', (e) => {
@@ -328,13 +355,6 @@ function attachSwipe(inner, card, onSwipe) {
     }
     swiping = false;
   });
-}
-
-function nickWithStatus(nick) {
-  const info = getAdminInfo(nick);
-  if (!info) return escapeHtml(nick || 'Гость');
-  const emoji = getStatusEmoji(nick) || info.emoji;
-  return `${emoji} ${escapeHtml(nick)} <span class="status-tag ${info.roleClass}">${info.role}</span>`;
 }
 
 async function fetchReviews() {
