@@ -43,6 +43,33 @@ function updateProfileDisplay() {
 }
 updateProfileDisplay();
 
+const ADMIN_LIST = {
+  '@Programvlast': { role: 'Основатель', emoji: '👑', roleClass: 'founder' },
+  '@Jester528': { role: 'Совлд', emoji: '🤝', roleClass: 'so-owner' },
+  '@snake_499': { role: 'Админ', emoji: '🛡️', roleClass: 'admin' },
+  '@kitiketeti': { role: 'Совлд', emoji: '🤝', roleClass: 'so-owner' },
+  '@Zhngdnsk': { role: 'Ml.Admin', emoji: '⭐', roleClass: 'ml-admin' },
+  '@phoenixxpo': { role: 'Владелец', emoji: '👑', roleClass: 'owner' },
+  '@JohnDaveyHarrs': { role: 'St.Admin', emoji: '🛡️', roleClass: 'st-admin' },
+};
+
+function getAdminInfo(nick) {
+  if (!nick) return null;
+  const key = nick.startsWith('@') ? nick : '@' + nick;
+  return ADMIN_LIST[key] || null;
+}
+
+function getStatusEmoji(nick) {
+  const key = 'prgram_emoji_' + nick;
+  const saved = localStorage.getItem(key);
+  if (saved) return saved;
+  const info = getAdminInfo(nick);
+  return info ? info.emoji : '';
+}
+function setStatusEmoji(nick, emoji) {
+  localStorage.setItem('prgram_emoji_' + nick, emoji);
+}
+
 const burgerBtn = document.getElementById('burgerBtn');
 const drawer = document.getElementById('drawer');
 const drawerOverlay = document.getElementById('drawerOverlay');
@@ -74,6 +101,15 @@ document.getElementById('profileBtn').addEventListener('click', () => {
     return;
   }
   document.getElementById('profileNickInput').value = getProfileNick();
+
+  const info = getAdminInfo(getProfileNick());
+  const group = document.getElementById('statusEmojiGroup');
+  if (info) {
+    group.style.display = 'block';
+    document.getElementById('statusEmojiSelect').value = getStatusEmoji(getProfileNick());
+  } else {
+    group.style.display = 'none';
+  }
   profileModal.classList.add('show');
 });
 document.getElementById('profileCancel').addEventListener('click', () => {
@@ -82,14 +118,21 @@ document.getElementById('profileCancel').addEventListener('click', () => {
 });
 document.getElementById('profileSave').addEventListener('click', () => {
   playClick();
-  setProfileNick(document.getElementById('profileNickInput').value.trim());
-  updateProfileDisplay();
+  const nick = getProfileNick();
+  const info = getAdminInfo(nick);
+  if (info) {
+    const emoji = document.getElementById('statusEmojiSelect').value;
+    setStatusEmoji(nick, emoji);
+  }
   profileModal.classList.remove('show');
+  renderReviews();
+  renderQuestions();
+  renderMyReviews();
+  renderMyQuestions();
 });
 
-
-const WORKER_URL = 'https://prgram-auth.pen819840.workers.dev'; 
-const BOT_USERNAME = 'Vhod_on_site_bot'; 
+const WORKER_URL = 'https://prgram-auth.pen819840.workers.dev';
+const BOT_USERNAME = 'Vhod_on_site_bot';
 
 let loginPoll = null;
 
@@ -133,6 +176,8 @@ document.getElementById('loginSubmit').addEventListener('click', async () => {
             document.getElementById('adminLink').style.display = 'block';
             updateAdminStats();
           }
+          renderReviews();
+          renderQuestions();
         }
       } catch (e) {}
     }, 2000);
@@ -182,7 +227,6 @@ document.querySelectorAll('#reviewStars .star').forEach(star => {
   });
 });
 
-
 let questionImportance = 0;
 document.querySelectorAll('#questionBugs .bug').forEach(bug => {
   bug.addEventListener('click', () => {
@@ -228,6 +272,7 @@ function launchConfetti() {
   animate();
 }
 
+
 function attachSwipe(inner, card, onSwipe) {
   let startX = 0, startY = 0, swiping = false;
   card.addEventListener('touchstart', (e) => {
@@ -255,6 +300,13 @@ function attachSwipe(inner, card, onSwipe) {
   });
 }
 
+function nickWithStatus(nick) {
+  const info = getAdminInfo(nick);
+  if (!info) return escapeHtml(nick || 'Гость');
+  const emoji = getStatusEmoji(nick) || info.emoji;
+  return `${emoji} ${escapeHtml(nick)} <span class="status-tag ${info.roleClass}">${info.role}</span>`;
+}
+
 function renderReviews() {
   const list = document.getElementById('reviewList');
   const reviews = getStore('prgram_reviews');
@@ -269,7 +321,7 @@ function renderReviews() {
       <div class="swipe-hint">← Свайп<br>коммент</div>
       <div class="review-inner">
         <div class="review-head">
-          <span class="review-nick">${escapeHtml(r.nick || 'Гость')}</span>
+          <span class="review-nick">${nickWithStatus(r.nick)}</span>
           <span class="review-stars">${'★'.repeat(r.rating)}${'☆'.repeat(6 - r.rating)}</span>
         </div>
         <div class="review-text">${escapeHtml(r.text)}</div>
@@ -280,13 +332,12 @@ function renderReviews() {
               <div class="swipe-hint">← Свайп<br>ответить</div>
               <div class="comment-inner">
                 <div class="comment-head">
-                  <span class="comment-nick">${escapeHtml(c.nick || 'Гость')}</span>
+                  <span class="comment-nick">${nickWithStatus(c.nick)}</span>
                   ${c.replyTo ? `<span class="comment-to">→ ${escapeHtml(c.replyTo)}</span>` : ''}
                 </div>
                 <div class="comment-text">${escapeHtml(c.text)}</div>
                 <div class="comment-form" data-reply-form="${c.id}" style="display:none;">
                   <input placeholder="Ответить на комментарий..." data-c-reply-input="${c.id}">
-                  <input class="cf-nick" placeholder="Ник (Гость)" data-c-reply-nick="${c.id}" value="${escapeHtml(getProfileNick() || '')}">
                   <input class="cf-to" placeholder="@тег" data-c-reply-to="${c.id}" value="${escapeHtml(c.nick || '')}">
                   <button class="btn small" data-c-reply-btn="${c.id}">Ответить</button>
                 </div>
@@ -295,7 +346,6 @@ function renderReviews() {
           `).join('') : '<div class="no-reviews" style="font-size:0.85rem;">Комментариев пока нет.</div>'}
           <div class="comment-form">
             <input placeholder="Написать комментарий..." data-r-comment-input="${r.id}">
-            <input class="cf-nick" placeholder="Ник (Гость)" data-r-comment-nick="${r.id}" value="${escapeHtml(getProfileNick() || '')}">
             <button class="btn small" data-r-comment-btn="${r.id}">Отправить</button>
           </div>
         </div>
@@ -335,9 +385,8 @@ function renderReviews() {
       const id = btn.dataset.rCommentBtn;
       const card = btn.closest('.review-item');
       const text = card.querySelector(`[data-r-comment-input="${id}"]`).value.trim();
-      let nick = card.querySelector(`[data-r-comment-nick="${id}"]`).value.trim();
       if (!text) { alert('Напишите комментарий!'); return; }
-      if (!nick) nick = 'Гость';
+      const nick = getProfileNick() || 'Гость';
       const reviews = getStore('prgram_reviews');
       const rev = reviews.find(x => x.id === id);
       if (!rev) return;
@@ -358,10 +407,9 @@ function renderReviews() {
       const reviewCard = btn.closest('.review-item');
       const rid = reviewCard.dataset.id;
       const text = cc.querySelector(`[data-c-reply-input="${cid}"]`).value.trim();
-      let nick = cc.querySelector(`[data-c-reply-nick="${cid}"]`).value.trim();
       const replyTo = cc.querySelector(`[data-c-reply-to="${cid}"]`).value.trim();
       if (!text) { alert('Напишите ответ!'); return; }
-      if (!nick) nick = 'Гость';
+      const nick = getProfileNick() || 'Гость';
       const reviews = getStore('prgram_reviews');
       const rev = reviews.find(x => x.id === rid);
       if (!rev) return;
@@ -389,7 +437,7 @@ function renderQuestions() {
       <div class="swipe-hint">← Свайп<br>коммент</div>
       <div class="question-inner">
         <div class="review-head">
-          <span class="review-nick">${escapeHtml(q.nick || 'Гость')}</span>
+          <span class="review-nick">${nickWithStatus(q.nick)}</span>
           <span class="review-bugs">${'🐛'.repeat(q.importance)}</span>
         </div>
         <div class="review-text">${escapeHtml(q.text)}</div>
@@ -401,13 +449,12 @@ function renderQuestions() {
               <div class="swipe-hint">← Свайп<br>ответить</div>
               <div class="comment-inner">
                 <div class="comment-head">
-                  <span class="comment-nick">${escapeHtml(c.nick || 'Гость')}</span>
+                  <span class="comment-nick">${nickWithStatus(c.nick)}</span>
                   ${c.replyTo ? `<span class="comment-to">→ ${escapeHtml(c.replyTo)}</span>` : ''}
                 </div>
                 <div class="comment-text">${escapeHtml(c.text)}</div>
                 <div class="comment-form" data-q-reply-form="${c.id}" style="display:none;">
                   <input placeholder="Ответить на комментарий..." data-cq-reply-input="${c.id}">
-                  <input class="cf-nick" placeholder="Ник (Гость)" data-cq-reply-nick="${c.id}" value="${escapeHtml(getProfileNick() || '')}">
                   <input class="cf-to" placeholder="@тег" data-cq-reply-to="${c.id}" value="${escapeHtml(c.nick || '')}">
                   <button class="btn small" data-cq-reply-btn="${c.id}">Ответить</button>
                 </div>
@@ -416,7 +463,6 @@ function renderQuestions() {
           `).join('') : '<div class="no-reviews" style="font-size:0.85rem;">Комментариев пока нет.</div>'}
           <div class="comment-form">
             <input placeholder="Написать комментарий..." data-q-comment-input="${q.id}">
-            <input class="cf-nick" placeholder="Ник (Гость)" data-q-comment-nick="${q.id}" value="${escapeHtml(getProfileNick() || '')}">
             <button class="btn small" data-q-comment-btn="${q.id}">Отправить</button>
           </div>
         </div>
@@ -456,9 +502,8 @@ function renderQuestions() {
       const id = btn.dataset.qCommentBtn;
       const card = btn.closest('.question-item');
       const text = card.querySelector(`[data-q-comment-input="${id}"]`).value.trim();
-      let nick = card.querySelector(`[data-q-comment-nick="${id}"]`).value.trim();
       if (!text) { alert('Напишите комментарий!'); return; }
-      if (!nick) nick = 'Гость';
+      const nick = getProfileNick() || 'Гость';
       const questions = getStore('prgram_questions');
       const q = questions.find(x => x.id === id);
       if (!q) return;
@@ -479,10 +524,9 @@ function renderQuestions() {
       const questionCard = btn.closest('.question-item');
       const qid = questionCard.dataset.id;
       const text = cc.querySelector(`[data-cq-reply-input="${cid}"]`).value.trim();
-      let nick = cc.querySelector(`[data-cq-reply-nick="${cid}"]`).value.trim();
       const replyTo = cc.querySelector(`[data-cq-reply-to="${cid}"]`).value.trim();
       if (!text) { alert('Напишите ответ!'); return; }
-      if (!nick) nick = 'Гость';
+      const nick = getProfileNick() || 'Гость';
       const questions = getStore('prgram_questions');
       const q = questions.find(x => x.id === qid);
       if (!q) return;
@@ -506,7 +550,7 @@ function renderMyReviews() {
   box.innerHTML = reviews.map(r => `
     <div class="mine-item" data-mid="${r.id}">
       <div class="review-head">
-        <span class="review-nick">${escapeHtml(r.nick || 'Гость')}</span>
+        <span class="review-nick">${nickWithStatus(r.nick)}</span>
         <span class="review-stars">${'★'.repeat(r.rating)}${'☆'.repeat(6 - r.rating)}</span>
       </div>
       <div class="review-text">${escapeHtml(r.text)}</div>
@@ -578,7 +622,7 @@ function renderMyQuestions() {
   box.innerHTML = questions.map(q => `
     <div class="mine-item ${q.urgent ? 'urgent' : ''}" data-mid="${q.id}">
       <div class="review-head">
-        <span class="review-nick">${escapeHtml(q.nick || 'Гость')}</span>
+        <span class="review-nick">${nickWithStatus(q.nick)}</span>
         <span class="review-bugs">${'🐛'.repeat(q.importance)}</span>
       </div>
       <div class="review-text">${escapeHtml(q.text)}</div>
