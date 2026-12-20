@@ -1,3 +1,4 @@
+// ===== ЗВУК =====
 let audioCtx = null;
 function playClick() {
   try {
@@ -17,9 +18,11 @@ function playClick() {
   } catch (e) {}
 }
 
+// ===== НАСТРОЙКИ =====
 const WORKER_URL = 'https://prgram-auth.pen819840.workers.dev';
 const BOT_USERNAME = 'Vhod_on_site_bot';
 
+// ===== ХРАНИЛИЩЕ =====
 function getStore(key) {
   try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { return []; }
 }
@@ -32,12 +35,14 @@ function escapeHtml(str) {
   }[s]));
 }
 
+// ===== ID ПОЛЬЗОВАТЕЛЯ =====
 let userId = localStorage.getItem('prgram_user_id');
 if (!userId) {
   userId = 'u_' + Math.random().toString(36).slice(2, 10);
   localStorage.setItem('prgram_user_id', userId);
 }
 
+// ===== ПРОФИЛЬ =====
 function getProfileNick() { return localStorage.getItem('prgram_nick') || ''; }
 function setProfileNick(n) { localStorage.setItem('prgram_nick', n); }
 function updateProfileDisplay() {
@@ -46,6 +51,7 @@ function updateProfileDisplay() {
 }
 updateProfileDisplay();
 
+// ===== СПИСОК АДМИНОВ =====
 const ADMIN_LIST = {
   '@Programvlast': { role: 'Основатель', emoji: '👑', roleClass: 'founder' },
   '@Jester528': { role: 'Совлд', emoji: '🤝', roleClass: 'so-owner' },
@@ -81,6 +87,7 @@ function nickWithStatus(nick) {
   return `${s.emoji} ${escapeHtml(nick || 'Гость')} <span class="status-tag ${s.roleClass}">${s.role}</span>`;
 }
 
+// ===== СПИСОК СОСТАВА =====
 function renderStaff() {
   const grid = document.querySelector('.staff-grid');
   if (!grid) return;
@@ -100,6 +107,7 @@ function renderStaff() {
   }).join('');
 }
 
+// ===== БУРГЕР =====
 const burgerBtn = document.getElementById('burgerBtn');
 const drawer = document.getElementById('drawer');
 const drawerOverlay = document.getElementById('drawerOverlay');
@@ -122,6 +130,7 @@ drawer.querySelectorAll('a').forEach(a => {
   });
 });
 
+// ===== ПРОФИЛЬ =====
 const profileModal = document.getElementById('profileModal');
 document.getElementById('profileBtn').addEventListener('click', () => {
   playClick();
@@ -157,6 +166,7 @@ document.getElementById('profileSave').addEventListener('click', () => {
   renderMyQuestions();
 });
 
+// ===== ВХОД =====
 let loginPoll = null;
 document.getElementById('loginSubmit').addEventListener('click', async () => {
   playClick();
@@ -226,6 +236,7 @@ document.getElementById('loginCancel').addEventListener('click', () => {
   document.getElementById('loginModal').classList.remove('show');
 });
 
+// ===== СТАТИСТИКА =====
 async function updateAdminStats() {
   try {
     const res = await fetch(`${WORKER_URL}/stats?t=${Date.now()}`, { cache: 'no-store' });
@@ -236,6 +247,7 @@ async function updateAdminStats() {
   } catch (e) {}
 }
 
+// ===== АККОРДЕОН =====
 document.querySelectorAll('.rank-header').forEach(header => {
   header.addEventListener('click', () => {
     playClick();
@@ -243,6 +255,7 @@ document.querySelectorAll('.rank-header').forEach(header => {
   });
 });
 
+// ===== ПОИСК =====
 document.getElementById('search').addEventListener('input', (e) => {
   const query = e.target.value.toLowerCase();
   document.querySelectorAll('.rank-card').forEach(card => {
@@ -251,6 +264,7 @@ document.getElementById('search').addEventListener('input', (e) => {
   });
 });
 
+// ===== ЗВЁЗДЫ =====
 let reviewRating = 0;
 document.querySelectorAll('#reviewStars .star').forEach(star => {
   star.addEventListener('click', () => {
@@ -262,6 +276,7 @@ document.querySelectorAll('#reviewStars .star').forEach(star => {
   });
 });
 
+// ===== ЖУЧКИ =====
 let questionImportance = 0;
 document.querySelectorAll('#questionBugs .bug').forEach(bug => {
   bug.addEventListener('click', () => {
@@ -272,6 +287,8 @@ document.querySelectorAll('#questionBugs .bug').forEach(bug => {
     });
   });
 });
+
+// ===== КОНФЕТТИ =====
 function launchConfetti() {
   const canvas = document.getElementById('confettiCanvas');
   const ctx = canvas.getContext('2d');
@@ -306,6 +323,7 @@ function launchConfetti() {
   animate();
 }
 
+// ===== СВАЙП =====
 function attachSwipe(inner, card, onSwipe) {
   let startX = 0, startY = 0, swiping = false;
   card.addEventListener('touchstart', (e) => {
@@ -333,34 +351,39 @@ function attachSwipe(inner, card, onSwipe) {
   });
 }
 
-let localReviews = [];
-let localQuestions = [];
+// ===== ЛОКАЛЬНЫЙ КЭШ + MERGE =====
+let localReviews = getStore('prgram_local_reviews');
+let localQuestions = getStore('prgram_local_questions');
+
+function saveLocalCache() {
+  setStore('prgram_local_reviews', localReviews);
+  setStore('prgram_local_questions', localQuestions);
+}
 
 function mergeArrays(local, remote) {
   const map = new Map();
-
   local.forEach(x => map.set(x.id, x));
-
   remote.forEach(x => map.set(x.id, x));
 
+  // Убираем temp_, если сервер уже вернул client_id
   const result = [];
-  const remoteIds = new Set(remote.map(x => x.id));
+  const remoteClientIds = new Set(remote.map(x => x.client_id).filter(Boolean));
   for (const [id, item] of map.entries()) {
-    if (id.startsWith('temp_') && remote.some(r => r.text === item.text && r.nick === item.nick && r.rating === item.rating)) {
-      continue; 
-    }
+    if (id.startsWith('temp_') && remoteClientIds.has(id)) continue;
     result.push(item);
   }
   result.sort((a, b) => b.date - a.date);
   return result;
 }
 
+// ===== API =====
 async function fetchReviews() {
   try {
     const res = await fetch(`${WORKER_URL}/reviews?t=${Date.now()}`, { cache: 'no-store' });
     const data = await res.json();
     const remote = data.reviews || [];
     localReviews = mergeArrays(localReviews, remote);
+    saveLocalCache();
     return localReviews;
   } catch (e) { return localReviews; }
 }
@@ -370,6 +393,7 @@ async function fetchQuestions() {
     const data = await res.json();
     const remote = data.questions || [];
     localQuestions = mergeArrays(localQuestions, remote);
+    saveLocalCache();
     return localQuestions;
   } catch (e) { return localQuestions; }
 }
@@ -412,6 +436,7 @@ async function deleteQuestion(id) {
   try { await fetch(`${WORKER_URL}/questions/${id}`, { method: 'DELETE' }); } catch (e) {}
 }
 
+// ===== ОТЗЫВЫ =====
 async function renderReviews() {
   const list = document.getElementById('reviewList');
   const reviews = await fetchReviews();
@@ -530,6 +555,7 @@ async function renderReviews() {
   });
 }
 
+// ===== ВОПРОСЫ =====
 async function renderQuestions() {
   const list = document.getElementById('questionList');
   const questions = await fetchQuestions();
@@ -649,6 +675,7 @@ async function renderQuestions() {
   });
 }
 
+// ===== МОИ ОТЗЫВЫ =====
 async function renderMyReviews() {
   const box = document.getElementById('myReviewsList');
   const all = await fetchReviews();
@@ -710,12 +737,15 @@ async function renderMyReviews() {
       if (!confirm('Удалить этот отзыв?')) return;
       const id = btn.dataset.delReview;
       await deleteReview(id);
+      localReviews = localReviews.filter(x => x.id !== id);
+      saveLocalCache();
       await renderMyReviews();
       await renderReviews();
     });
   });
 }
 
+// ===== МОИ ВОПРОСЫ =====
 async function renderMyQuestions() {
   const box = document.getElementById('myQuestionsList');
   const all = await fetchQuestions();
@@ -783,12 +813,15 @@ async function renderMyQuestions() {
       if (!confirm('Удалить этот вопрос?')) return;
       const id = btn.dataset.delQuestion;
       await deleteQuestion(id);
+      localQuestions = localQuestions.filter(x => x.id !== id);
+      saveLocalCache();
       await renderMyQuestions();
       await renderQuestions();
     });
   });
 }
 
+// ===== ОТПРАВКА ОТЗЫВА =====
 document.getElementById('reviewSubmit').addEventListener('click', async () => {
   playClick();
   const text = document.getElementById('reviewText').value.trim();
@@ -798,17 +831,23 @@ document.getElementById('reviewSubmit').addEventListener('click', async () => {
   const nick = getProfileNick() || 'Гость';
   const tempId = 'temp_' + Date.now();
   const optimisticReview = {
-    id: tempId, owner: userId, nick, rating: reviewRating, text, comments: [], date: Date.now()
+    id: tempId, client_id: tempId, owner: userId, nick,
+    rating: reviewRating, text, comments: [], date: Date.now()
   };
   localReviews.unshift(optimisticReview);
+  saveLocalCache();
   await renderReviews();
+  await renderMyReviews();
 
   const ratingGiven = reviewRating;
   document.getElementById('reviewText').value = '';
   reviewRating = 0;
   document.querySelectorAll('#reviewStars .star').forEach(s => s.classList.remove('active'));
 
-  await saveReview({ owner: userId, nick, rating: ratingGiven, text, comments: [] });
+  await saveReview({
+    client_id: tempId, owner: userId, nick,
+    rating: ratingGiven, text, comments: []
+  });
 
   if (ratingGiven >= 5) {
     launchConfetti();
@@ -823,6 +862,7 @@ document.getElementById('reviewSubmit').addEventListener('click', async () => {
   }
 });
 
+// ===== СРОЧНЫЙ ВОПРОС =====
 let pendingQuestion = null;
 const modal = document.getElementById('confirmModal');
 
@@ -862,18 +902,23 @@ document.getElementById('confirmNo').addEventListener('click', () => {
 async function saveQuestion(q) {
   const tempId = 'temp_' + Date.now();
   const optimisticQuestion = {
-    id: tempId, owner: userId, ...q, comments: [], date: Date.now()
+    id: tempId, client_id: tempId, owner: userId, ...q, comments: [], date: Date.now()
   };
   localQuestions.unshift(optimisticQuestion);
+  saveLocalCache();
   await renderQuestions();
+  await renderMyQuestions();
 
   document.getElementById('questionText').value = '';
   questionImportance = 0;
   document.querySelectorAll('#questionBugs .bug').forEach(b => b.classList.remove('active'));
 
-  await saveQuestionRemote({ owner: userId, ...q, comments: [] });
+  await saveQuestionRemote({
+    client_id: tempId, owner: userId, ...q, comments: []
+  });
 }
 
+// ===== КНОПКИ ОБНОВЛЕНИЯ =====
 document.getElementById('refreshBtn')?.addEventListener('click', async () => {
   playClick();
   const btn = document.getElementById('refreshBtn');
@@ -899,6 +944,7 @@ document.getElementById('refreshQuestionsBtn')?.addEventListener('click', async 
   btn.disabled = false;
 });
 
+// ===== ИНИЦИАЛИЗАЦИЯ =====
 renderStaff();
 renderReviews();
 renderQuestions();
