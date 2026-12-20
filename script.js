@@ -20,6 +20,7 @@ function playClick() {
 const WORKER_URL = 'https://prgram-auth.pen819840.workers.dev';
 const BOT_USERNAME = 'Vhod_on_site_bot';
 
+
 function getStore(key) {
   try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { return []; }
 }
@@ -334,19 +335,24 @@ function attachSwipe(inner, card, onSwipe) {
   });
 }
 
+let localReviews = [];
+let localQuestions = [];
+
 async function fetchReviews() {
   try {
     const res = await fetch(`${WORKER_URL}/reviews?t=${Date.now()}`, { cache: 'no-store' });
     const data = await res.json();
-    return data.reviews || [];
-  } catch (e) { return []; }
+    localReviews = data.reviews || [];
+    return localReviews;
+  } catch (e) { return localReviews; }
 }
 async function fetchQuestions() {
   try {
     const res = await fetch(`${WORKER_URL}/questions?t=${Date.now()}`, { cache: 'no-store' });
     const data = await res.json();
-    return data.questions || [];
-  } catch (e) { return []; }
+    localQuestions = data.questions || [];
+    return localQuestions;
+  } catch (e) { return localQuestions; }
 }
 async function saveReview(review) {
   try {
@@ -769,21 +775,36 @@ document.getElementById('reviewSubmit').addEventListener('click', async () => {
   const text = document.getElementById('reviewText').value.trim();
   if (!text) { alert('Напишите отзыв, пожалуйста!'); return; }
   if (!reviewRating) { alert('Поставьте оценку от 1 до 6 звёзд!'); return; }
-  const btn = document.getElementById('reviewSubmit');
-  btn.disabled = true;
-  btn.textContent = '⏳ Отправка...';
+
   const nick = getProfileNick() || 'Гость';
-  await saveReview({ owner: userId, nick, rating: reviewRating, text, comments: [] });
-  document.getElementById('reviewText').value = '';
+  const tempId = 'temp_' + Date.now();
+
+  // 1. Оптимистично добавляем в локальный массив
+  const optimisticReview = {
+    id: tempId,
+    owner: userId,
+    nick,
+    rating: reviewRating,
+    text,
+    comments: [],
+    date: Date.now()
+  };
+  localReviews.unshift(optimisticReview);
+  renderReviewsFromLocal();
+
+  // 2. Отправляем на сервер
   const ratingGiven = reviewRating;
+  document.getElementById('reviewText').value = '';
   reviewRating = 0;
   document.querySelectorAll('#reviewStars .star').forEach(s => s.classList.remove('active'));
 
-  await renderReviews();
-  await renderMyReviews();
+  await saveReview({ owner: userId, nick, rating: ratingGiven, text, comments: [] });
 
-  btn.disabled = false;
-  btn.textContent = 'Отправить отзыв';
+  // 3. Через 1 сек подтягиваем реальный список
+  setTimeout(async () => {
+    await renderReviews();
+    await renderMyReviews();
+  }, 1500);
 
   if (ratingGiven >= 5) {
     launchConfetti();
@@ -797,6 +818,52 @@ document.getElementById('reviewSubmit').addEventListener('click', async () => {
     setTimeout(() => banner.remove(), 6000);
   }
 });
+
+function renderReviewsFromLocal() {
+  const list = document.getElementById('reviewList');
+  if (!localReviews.length) {
+    list.innerHTML = '<div class="no-reviews">Пока нет отзывов. Будьте первым! 🌟</div>';
+    return;
+  }
+  list.innerHTML = localReviews.map(r => {
+    const comments = r.comments || [];
+    return `
+    <div class="review-item" data-id="${r.id}">
+      <div class="swipe-hint">← Свайп<br>коммент</div>
+      <div class="review-inner">
+        <div class="review-head">
+          <span class="review-nick">${nickWithStatus(r.nick)}</span>
+          <span class="review-stars">${'★'.repeat(r.rating)}${'☆'.repeat(6 - r.rating)}</span>
+        </div>
+        <div class="review-text">${escapeHtml(r.text)}</div>
+        <button class="btn small comments-btn" data-toggle-comments="${r.id}">💬 Комментарии отзыва (${comments.length})</button>
+        <div class="comments-block" data-comments="${r.id}">
+          ${comments.length ? comments.map(c => `
+            <div class="comment-item" data-cid="${c.id}">
+              <div class="swipe-hint">← Свайп<br>ответить</div>
+              <div class="comment-inner">
+                <div class="comment-head">
+                  <span class="comment-nick">${nickWithStatus(c.nick)}</span>
+                  ${c.replyTo ? `<span class="comment-to">→ ${escapeHtml(c.replyTo)}</span>` : ''}
+                </div>
+                <div class="comment-text">${escapeHtml(c.text)}</div>
+                <div class="comment-form" data-reply-form="${c.id}" style="display:none;">
+                  <input placeholder="Ответить на комментарий..." data-c-reply-input="${c.id}">
+                  <input class="cf-to" placeholder="@тег" data-c-reply-to="${c.id}" value="${escapeHtml(c.nick || '')}">
+                  <button class="btn small" data-c-reply-btn="${c.id}">Ответить</button>
+                </div>
+              </div>
+            </div>
+          `).join('') : '<div class="no-reviews" style="font-size:0.85rem;">Комментариев пока нет.</div>'}
+          <div class="comment-form">
+            <input placeholder="Написать комментарий..." data-r-comment-input="${r.id}">
+            <button class="btn small" data-r-comment-btn="${r.id}">Отправить</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `}).join('');
+}
 
 let pendingQuestion = null;
 const modal = document.getElementById('confirmModal');
@@ -835,19 +902,74 @@ document.getElementById('confirmNo').addEventListener('click', () => {
 });
 
 async function saveQuestion(q) {
-  const btn = document.getElementById('questionSubmit');
-  btn.disabled = true;
-  btn.textContent = '⏳ Отправка...';
-  await saveQuestionRemote({ owner: userId, ...q, comments: [] });
+  const tempId = 'temp_' + Date.now();
+  const optimisticQuestion = {
+    id: tempId,
+    owner: userId,
+    ...q,
+    comments: [],
+    date: Date.now()
+  };
+  localQuestions.unshift(optimisticQuestion);
+  renderQuestionsFromLocal();
+
   document.getElementById('questionText').value = '';
   questionImportance = 0;
   document.querySelectorAll('#questionBugs .bug').forEach(b => b.classList.remove('active'));
 
-  await renderQuestions();
-  await renderMyQuestions();
+  await saveQuestionRemote({ owner: userId, ...q, comments: [] });
 
-  btn.disabled = false;
-  btn.textContent = 'Отправить вопрос';
+  setTimeout(async () => {
+    await renderQuestions();
+    await renderMyQuestions();
+  }, 1500);
+}
+
+function renderQuestionsFromLocal() {
+  const list = document.getElementById('questionList');
+  if (!localQuestions.length) {
+    list.innerHTML = '<div class="no-reviews">Пока нет вопросов. Задайте первый! ❓</div>';
+    return;
+  }
+  list.innerHTML = localQuestions.map(q => {
+    const comments = q.comments || [];
+    return `
+    <div class="question-item ${q.urgent ? 'urgent' : ''}" data-id="${q.id}">
+      <div class="swipe-hint">← Свайп<br>коммент</div>
+      <div class="question-inner">
+        <div class="review-head">
+          <span class="review-nick">${nickWithStatus(q.nick)}</span>
+          <span class="review-bugs">${'🐛'.repeat(q.importance)}</span>
+        </div>
+        <div class="review-text">${escapeHtml(q.text)}</div>
+        ${q.urgent ? `<div class="urgent-badge">🔴 Очень срочный вопрос или предложение. Необходимо его закрыть</div>` : ''}
+        <button class="btn small comments-btn" data-toggle-qcomments="${q.id}">💬 Комментарии вопроса (${comments.length})</button>
+        <div class="comments-block" data-qcomments="${q.id}">
+          ${comments.length ? comments.map(c => `
+            <div class="comment-item" data-cid="${c.id}">
+              <div class="swipe-hint">← Свайп<br>ответить</div>
+              <div class="comment-inner">
+                <div class="comment-head">
+                  <span class="comment-nick">${nickWithStatus(c.nick)}</span>
+                  ${c.replyTo ? `<span class="comment-to">→ ${escapeHtml(c.replyTo)}</span>` : ''}
+                </div>
+                <div class="comment-text">${escapeHtml(c.text)}</div>
+                <div class="comment-form" data-q-reply-form="${c.id}" style="display:none;">
+                  <input placeholder="Ответить на комментарий..." data-cq-reply-input="${c.id}">
+                  <input class="cf-to" placeholder="@тег" data-cq-reply-to="${c.id}" value="${escapeHtml(c.nick || '')}">
+                  <button class="btn small" data-cq-reply-btn="${c.id}">Ответить</button>
+                </div>
+              </div>
+            </div>
+          `).join('') : '<div class="no-reviews" style="font-size:0.85rem;">Комментариев пока нет.</div>'}
+          <div class="comment-form">
+            <input placeholder="Написать комментарий..." data-q-comment-input="${q.id}">
+            <button class="btn small" data-q-comment-btn="${q.id}">Отправить</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `}).join('');
 }
 
 document.getElementById('refreshBtn')?.addEventListener('click', async () => {
