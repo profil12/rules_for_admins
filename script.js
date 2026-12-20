@@ -1,4 +1,3 @@
-
 let audioCtx = null;
 function playClick() {
   try {
@@ -39,7 +38,6 @@ if (!userId) {
   localStorage.setItem('prgram_user_id', userId);
 }
 
-
 function getProfileNick() { return localStorage.getItem('prgram_nick') || ''; }
 function setProfileNick(n) { localStorage.setItem('prgram_nick', n); }
 function updateProfileDisplay() {
@@ -57,7 +55,6 @@ const ADMIN_LIST = {
   '@phoenixxpo': { role: 'Владелец', emoji: '👑', roleClass: 'owner' },
   '@JohnDaveyHarrs': { role: 'St.Admin', emoji: '🛡️', roleClass: 'st-admin' },
 };
-
 const STAFF_ORDER = [
   '@Programvlast', '@Jester528', '@snake_499', '@kitiketeti',
   '@Zhngdnsk', '@phoenixxpo', '@JohnDaveyHarrs',
@@ -68,30 +65,20 @@ function getAdminInfo(nick) {
   const key = nick.startsWith('@') ? nick : '@' + nick;
   return ADMIN_LIST[key] || null;
 }
-
 function getStatusEmoji(nick) {
   const key = 'prgram_emoji_' + nick;
-  const saved = localStorage.getItem(key);
-  if (saved) return saved;
-  const info = getAdminInfo(nick);
-  return info ? info.emoji : '';
+  return localStorage.getItem(key) || (getAdminInfo(nick)?.emoji || '');
 }
-function setStatusEmoji(nick, emoji) {
-  localStorage.setItem('prgram_emoji_' + nick, emoji);
-}
+function setStatusEmoji(nick, emoji) { localStorage.setItem('prgram_emoji_' + nick, emoji); }
 
 function getUserStatus(nick) {
   const info = getAdminInfo(nick);
-  if (info) {
-    const emoji = getStatusEmoji(nick) || info.emoji;
-    return { emoji, role: info.role, roleClass: info.roleClass };
-  }
+  if (info) return { emoji: getStatusEmoji(nick) || info.emoji, role: info.role, roleClass: info.roleClass };
   return { emoji: '👤', role: 'Участник', roleClass: 'user' };
 }
-
 function nickWithStatus(nick) {
-  const status = getUserStatus(nick);
-  return `${status.emoji} ${escapeHtml(nick || 'Гость')} <span class="status-tag ${status.roleClass}">${status.role}</span>`;
+  const s = getUserStatus(nick);
+  return `${s.emoji} ${escapeHtml(nick || 'Гость')} <span class="status-tag ${s.roleClass}">${s.role}</span>`;
 }
 
 function renderStaff() {
@@ -138,8 +125,7 @@ drawer.querySelectorAll('a').forEach(a => {
 const profileModal = document.getElementById('profileModal');
 document.getElementById('profileBtn').addEventListener('click', () => {
   playClick();
-  const loggedIn = localStorage.getItem('prgram_logged_in') === 'true';
-  if (!loggedIn) {
+  if (localStorage.getItem('prgram_logged_in') !== 'true') {
     document.getElementById('loginModal').classList.add('show');
     return;
   }
@@ -162,10 +148,7 @@ document.getElementById('profileSave').addEventListener('click', () => {
   playClick();
   const nick = getProfileNick();
   const info = getAdminInfo(nick);
-  if (info) {
-    const emoji = document.getElementById('statusEmojiSelect').value;
-    setStatusEmoji(nick, emoji);
-  }
+  if (info) setStatusEmoji(nick, document.getElementById('statusEmojiSelect').value);
   profileModal.classList.remove('show');
   renderStaff();
   renderReviews();
@@ -175,7 +158,6 @@ document.getElementById('profileSave').addEventListener('click', () => {
 });
 
 let loginPoll = null;
-
 document.getElementById('loginSubmit').addEventListener('click', async () => {
   playClick();
   try {
@@ -204,7 +186,6 @@ document.getElementById('loginSubmit').addEventListener('click', async () => {
           updateProfileDisplay();
           document.getElementById('loginModal').classList.remove('show');
 
-          // Регистрируем в KV
           try {
             await fetch(`${WORKER_URL}/register`, {
               method: 'POST',
@@ -239,7 +220,6 @@ document.getElementById('loginSubmit').addEventListener('click', async () => {
     alert('Ошибка соединения с сервером');
   }
 });
-
 document.getElementById('loginCancel').addEventListener('click', () => {
   playClick();
   if (loginPoll) clearInterval(loginPoll);
@@ -253,9 +233,7 @@ async function updateAdminStats() {
     document.getElementById('statUsers').textContent = data.users || 0;
     document.getElementById('statRegistered').textContent = data.registered || 0;
     document.getElementById('statOnline').textContent = data.online || 0;
-  } catch (e) {
-    console.error('Stats error:', e);
-  }
+  } catch (e) {}
 }
 
 document.querySelectorAll('.rank-header').forEach(header => {
@@ -329,7 +307,6 @@ function launchConfetti() {
   animate();
 }
 
-// ===== СВАЙП =====
 function attachSwipe(inner, card, onSwipe) {
   let startX = 0, startY = 0, swiping = false;
   card.addEventListener('touchstart', (e) => {
@@ -367,8 +344,7 @@ async function fetchReviews() {
 async function saveReview(review) {
   try {
     await fetch(`${WORKER_URL}/reviews`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(review)
     });
   } catch (e) {}
@@ -376,16 +352,13 @@ async function saveReview(review) {
 async function updateReview(id, data) {
   try {
     await fetch(`${WORKER_URL}/reviews/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
   } catch (e) {}
 }
 async function deleteReview(id) {
-  try {
-    await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'DELETE' });
-  } catch (e) {}
+  try { await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'DELETE' }); } catch (e) {}
 }
 async function fetchQuestions() {
   try {
@@ -397,8 +370,7 @@ async function fetchQuestions() {
 async function saveQuestionRemote(question) {
   try {
     await fetch(`${WORKER_URL}/questions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(question)
     });
   } catch (e) {}
@@ -406,16 +378,13 @@ async function saveQuestionRemote(question) {
 async function updateQuestion(id, data) {
   try {
     await fetch(`${WORKER_URL}/questions/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
   } catch (e) {}
 }
 async function deleteQuestion(id) {
-  try {
-    await fetch(`${WORKER_URL}/questions/${id}`, { method: 'DELETE' });
-  } catch (e) {}
+  try { await fetch(`${WORKER_URL}/questions/${id}`, { method: 'DELETE' }); } catch (e) {}
 }
 
 async function renderReviews() {
@@ -867,12 +836,63 @@ async function saveQuestion(q) {
   await renderMyQuestions();
 }
 
+let refreshInterval = null;
+
+function startAutoRefresh() {
+  if (refreshInterval) clearInterval(refreshInterval);
+  refreshInterval = setInterval(async () => {
+    await renderReviews();
+    await renderQuestions();
+    await renderMyReviews();
+    await renderMyQuestions();
+    if (document.getElementById('adminSection').style.display === 'block') {
+      await updateAdminStats();
+    }
+  }, 10000);
+}
+
+document.addEventListener('visibilitychange', async () => {
+  if (!document.hidden) {
+    await renderReviews();
+    await renderQuestions();
+    await renderMyReviews();
+    await renderMyQuestions();
+    if (document.getElementById('adminSection').style.display === 'block') {
+      await updateAdminStats();
+    }
+  }
+});
+
+function addRefreshButton() {
+  const reviewsSection = document.querySelector('.section.reviews');
+  if (!reviewsSection) return;
+  const btn = document.createElement('button');
+  btn.className = 'btn small';
+  btn.style.marginTop = '10px';
+  btn.textContent = '🔄 Обновить';
+  btn.addEventListener('click', async () => {
+    playClick();
+    btn.textContent = '⏳ Обновление...';
+    await renderReviews();
+    await renderQuestions();
+    await renderMyReviews();
+    await renderMyQuestions();
+    if (document.getElementById('adminSection').style.display === 'block') {
+      await updateAdminStats();
+    }
+    btn.textContent = '🔄 Обновить';
+  });
+  reviewsSection.appendChild(btn);
+}
+
 renderStaff();
 renderReviews();
 renderQuestions();
 renderMyReviews();
 renderMyQuestions();
 updateAdminStats();
+addRefreshButton();
+startAutoRefresh();
 
 if (localStorage.getItem('prgram_logged_in') === 'true' && getProfileNick() === '@Programvlast') {
   document.getElementById('adminSection').style.display = 'block';
