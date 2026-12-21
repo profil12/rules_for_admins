@@ -23,24 +23,13 @@ const WORKER_URL = 'https://prgram-auth.pen819840.workers.dev';
 const BOT_USERNAME = 'Vhod_on_site_bot';
 
 // ===== ХРАНИЛИЩЕ =====
-function getStore(key) {
-  try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { return []; }
-}
-function setStore(key, val) {
-  try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
-}
-function escapeHtml(str) {
-  return String(str).replace(/[&<>"']/g, s => ({
-    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
-  }[s]));
-}
+function getStore(key) { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { return []; } }
+function setStore(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+function escapeHtml(str) { return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s])); }
 
 // ===== ID ПОЛЬЗОВАТЕЛЯ =====
 let userId = localStorage.getItem('prgram_user_id');
-if (!userId) {
-  userId = 'u_' + Math.random().toString(36).slice(2, 10);
-  localStorage.setItem('prgram_user_id', userId);
-}
+if (!userId) { userId = 'u_' + Math.random().toString(36).slice(2, 10); localStorage.setItem('prgram_user_id', userId); }
 
 // ===== ПРОФИЛЬ =====
 function getProfileNick() { return localStorage.getItem('prgram_nick') || ''; }
@@ -61,29 +50,27 @@ const ADMIN_LIST = {
   '@phoenixxpo': { role: 'Владелец', emoji: '👑', roleClass: 'owner' },
   '@JohnDaveyHarrs': { role: 'St.Admin', emoji: '🛡️', roleClass: 'st-admin' },
 };
-const STAFF_ORDER = [
-  '@Programvlast', '@Jester528', '@snake_499', '@kitiketeti',
-  '@Zhngdnsk', '@phoenixxpo', '@JohnDaveyHarrs',
-];
+const STAFF_ORDER = ['@Programvlast','@Jester528','@snake_499','@kitiketeti','@Zhngdnsk','@phoenixxpo','@JohnDaveyHarrs'];
 
 function getAdminInfo(nick) {
   if (!nick) return null;
   const key = nick.startsWith('@') ? nick : '@' + nick;
   return ADMIN_LIST[key] || null;
 }
-function getStatusEmoji(nick) {
-  const key = 'prgram_emoji_' + nick;
-  return localStorage.getItem(key) || (getAdminInfo(nick)?.emoji || '');
+function getStatusEmoji(nick, remoteEmoji) {
+  const info = getAdminInfo(nick);
+  if (remoteEmoji) return remoteEmoji;
+  if (info) return info.emoji;
+  return '';
 }
 function setStatusEmoji(nick, emoji) { localStorage.setItem('prgram_emoji_' + nick, emoji); }
-
-function getUserStatus(nick) {
+function getUserStatus(nick, remoteEmoji) {
   const info = getAdminInfo(nick);
-  if (info) return { emoji: getStatusEmoji(nick) || info.emoji, role: info.role, roleClass: info.roleClass };
+  if (info) return { emoji: getStatusEmoji(nick, remoteEmoji) || info.emoji, role: info.role, roleClass: info.roleClass };
   return { emoji: '👤', role: 'Участник', roleClass: 'user' };
 }
-function nickWithStatus(nick) {
-  const s = getUserStatus(nick);
+function nickWithStatus(nick, remoteEmoji) {
+  const s = getUserStatus(nick, remoteEmoji);
   return `${s.emoji} ${escapeHtml(nick || 'Гость')} <span class="status-tag ${s.roleClass}">${s.role}</span>`;
 }
 
@@ -153,11 +140,21 @@ document.getElementById('profileCancel').addEventListener('click', () => {
   playClick();
   profileModal.classList.remove('show');
 });
-document.getElementById('profileSave').addEventListener('click', () => {
+document.getElementById('profileSave').addEventListener('click', async () => {
   playClick();
   const nick = getProfileNick();
   const info = getAdminInfo(nick);
-  if (info) setStatusEmoji(nick, document.getElementById('statusEmojiSelect').value);
+  if (info) {
+    const emoji = document.getElementById('statusEmojiSelect').value;
+    setStatusEmoji(nick, emoji);
+    try {
+      await fetch(`${WORKER_URL}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: nick.replace('@', ''), status_emoji: emoji })
+      });
+    } catch (e) {}
+  }
   profileModal.classList.remove('show');
   renderStaff();
   renderReviews();
@@ -174,17 +171,12 @@ document.getElementById('loginSubmit').addEventListener('click', async () => {
     const res = await fetch(`${WORKER_URL}/create-token`, { cache: 'no-store' });
     const { token } = await res.json();
     if (!token) { alert('Ошибка создания токена'); return; }
-
     window.open(`https://t.me/${BOT_USERNAME}?start=${token}`, '_blank');
 
     let attempts = 0;
     loginPoll = setInterval(async () => {
       attempts++;
-      if (attempts > 60) {
-        clearInterval(loginPoll);
-        alert('Время ожидания истекло. Попробуйте снова.');
-        return;
-      }
+      if (attempts > 60) { clearInterval(loginPoll); alert('Время ожидания истекло. Попробуйте снова.'); return; }
       try {
         const r = await fetch(`${WORKER_URL}/check-token?token=${token}`, { cache: 'no-store' });
         const data = await r.json();
@@ -198,22 +190,14 @@ document.getElementById('loginSubmit').addEventListener('click', async () => {
 
           try {
             await fetch(`${WORKER_URL}/register`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                username: data.username || '',
-                id: data.user_id || 0,
-                first_name: data.first_name || ''
-              })
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ username: data.username || '', id: data.user_id || 0, first_name: data.first_name || '' })
             });
           } catch (e) {}
 
           const w = document.getElementById('welcomeOverlay');
           w.classList.add('show');
-          setTimeout(() => {
-            w.classList.remove('show');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }, 2200);
+          setTimeout(() => { w.classList.remove('show'); window.scrollTo({ top: 0, behavior: 'smooth' }); }, 2200);
 
           if (data.username === 'Programvlast') {
             document.getElementById('adminSection').style.display = 'block';
@@ -226,9 +210,7 @@ document.getElementById('loginSubmit').addEventListener('click', async () => {
         }
       } catch (e) {}
     }, 2000);
-  } catch (e) {
-    alert('Ошибка соединения с сервером');
-  }
+  } catch (e) { alert('Ошибка соединения с сервером'); }
 });
 document.getElementById('loginCancel').addEventListener('click', () => {
   playClick();
@@ -262,14 +244,19 @@ async function updateStatsChart() {
       data: {
         labels: data.labels || [],
         datasets: [
-          { label: 'Пользователи', data: data.users || [], borderColor: '#6c8cff', backgroundColor: 'rgba(108,140,255,0.1)', tension: 0.3, fill: true },
-          { label: 'Отзывы', data: data.reviews || [], borderColor: '#a78bfa', backgroundColor: 'rgba(167,139,250,0.1)', tension: 0.3, fill: true },
-          { label: 'Вопросы', data: data.questions || [], borderColor: '#f472b6', backgroundColor: 'rgba(244,114,182,0.1)', tension: 0.3, fill: true }
+          { label: 'Пользователи', data: data.users || [], borderColor: '#6c8cff', backgroundColor: 'rgba(108,140,255,0.1)', tension: 0.3, fill: true, borderWidth: 3, pointBackgroundColor: '#6c8cff', pointRadius: 4 },
+          { label: 'Отзывы', data: data.reviews || [], borderColor: '#a78bfa', backgroundColor: 'rgba(167,139,250,0.1)', tension: 0.3, fill: true, borderWidth: 3, pointBackgroundColor: '#a78bfa', pointRadius: 4 },
+          { label: 'Вопросы', data: data.questions || [], borderColor: '#f472b6', backgroundColor: 'rgba(244,114,182,0.1)', tension: 0.3, fill: true, borderWidth: 3, pointBackgroundColor: '#f472b6', pointRadius: 4 }
         ]
       },
       options: {
         responsive: true,
-        plugins: { legend: { labels: { color: '#e0e6f0' } } },
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: { color: '#e0e6f0', boxWidth: 14, padding: 12, font: { size: 12 } }
+          }
+        },
         scales: {
           x: { ticks: { color: '#8a94b0' }, grid: { color: 'rgba(108,140,255,0.1)' } },
           y: { ticks: { color: '#8a94b0', stepSize: 1 }, grid: { color: 'rgba(108,140,255,0.1)' } }
@@ -285,8 +272,7 @@ async function touchUser() {
   if (!nick) return;
   try {
     await fetch(`${WORKER_URL}/touch`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: nick.replace('@', '') })
     });
   } catch (e) {}
@@ -367,9 +353,7 @@ function launchConfetti() {
 // ===== СВАЙП =====
 function attachSwipe(inner, card, onSwipe) {
   let startX = 0, startY = 0, swiping = false;
-  card.addEventListener('touchstart', (e) => {
-    startX = e.touches[0].clientX; startY = e.touches[0].clientY; swiping = false;
-  }, { passive: true });
+  card.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; startY = e.touches[0].clientY; swiping = false; }, { passive: true });
   card.addEventListener('touchmove', (e) => {
     const dx = e.touches[0].clientX - startX;
     const dy = e.touches[0].clientY - startY;
@@ -379,10 +363,7 @@ function attachSwipe(inner, card, onSwipe) {
     }
   }, { passive: true });
   card.addEventListener('touchend', () => {
-    if (swiping) {
-      card.classList.remove('swiping'); inner.style.transform = '';
-      playClick(); onSwipe();
-    }
+    if (swiping) { card.classList.remove('swiping'); inner.style.transform = ''; playClick(); onSwipe(); }
     swiping = false;
   });
 }
@@ -442,14 +423,10 @@ async function fetchQuestions() {
   } catch (e) { return localQuestions; }
 }
 async function saveReview(review) {
-  try {
-    await fetch(`${WORKER_URL}/reviews`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(review) });
-  } catch (e) {}
+  try { await fetch(`${WORKER_URL}/reviews`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(review) }); } catch (e) {}
 }
 async function saveQuestionRemote(question) {
-  try {
-    await fetch(`${WORKER_URL}/questions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(question) });
-  } catch (e) {}
+  try { await fetch(`${WORKER_URL}/questions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(question) }); } catch (e) {}
 }
 async function updateReview(id, data) {
   try { await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); } catch (e) {}
@@ -484,7 +461,7 @@ async function renderReviews() {
       <div class="swipe-hint">← Свайп<br>коммент</div>
       <div class="review-inner">
         <div class="review-head">
-          <span class="review-nick">${nickWithStatus(r.nick)}</span>
+          <span class="review-nick">${nickWithStatus(r.nick, r.status_emoji)}</span>
           <span class="review-stars">${'★'.repeat(r.rating)}${'☆'.repeat(6 - r.rating)}</span>
         </div>
         <div class="review-text">${escapeHtml(r.text)}</div>
@@ -495,7 +472,7 @@ async function renderReviews() {
               <div class="swipe-hint">← Свайп<br>ответить</div>
               <div class="comment-inner">
                 <div class="comment-head">
-                  <span class="comment-nick">${nickWithStatus(c.nick)}</span>
+                  <span class="comment-nick">${nickWithStatus(c.nick, c.status_emoji)}</span>
                   ${c.replyTo ? `<span class="comment-to">→ ${escapeHtml(c.replyTo)}</span>` : ''}
                 </div>
                 <div class="comment-text">${escapeHtml(c.text)}</div>
@@ -588,7 +565,7 @@ async function renderQuestions() {
       <div class="swipe-hint">← Свайп<br>коммент</div>
       <div class="question-inner">
         <div class="review-head">
-          <span class="review-nick">${nickWithStatus(q.nick)}</span>
+          <span class="review-nick">${nickWithStatus(q.nick, q.status_emoji)}</span>
           <span class="review-bugs">${'🐛'.repeat(q.importance)}</span>
         </div>
         <div class="review-text">${escapeHtml(q.text)}</div>
@@ -600,7 +577,7 @@ async function renderQuestions() {
               <div class="swipe-hint">← Свайп<br>ответить</div>
               <div class="comment-inner">
                 <div class="comment-head">
-                  <span class="comment-nick">${nickWithStatus(c.nick)}</span>
+                  <span class="comment-nick">${nickWithStatus(c.nick, c.status_emoji)}</span>
                   ${c.replyTo ? `<span class="comment-to">→ ${escapeHtml(c.replyTo)}</span>` : ''}
                 </div>
                 <div class="comment-text">${escapeHtml(c.text)}</div>
@@ -690,7 +667,7 @@ async function renderMyReviews() {
   box.innerHTML = reviews.map(r => `
     <div class="mine-item" data-mid="${r.id}">
       <div class="review-head">
-        <span class="review-nick">${nickWithStatus(r.nick)}</span>
+        <span class="review-nick">${nickWithStatus(r.nick, r.status_emoji)}</span>
         <span class="review-stars">${'★'.repeat(r.rating)}${'☆'.repeat(6 - r.rating)}</span>
       </div>
       <div class="review-text">${escapeHtml(r.text)}</div>
@@ -748,7 +725,7 @@ async function renderMyQuestions() {
   box.innerHTML = questions.map(q => `
     <div class="mine-item ${q.urgent ? 'urgent' : ''}" data-mid="${q.id}">
       <div class="review-head">
-        <span class="review-nick">${nickWithStatus(q.nick)}</span>
+        <span class="review-nick">${nickWithStatus(q.nick, q.status_emoji)}</span>
         <span class="review-bugs">${'🐛'.repeat(q.importance)}</span>
       </div>
       <div class="review-text">${escapeHtml(q.text)}</div>
@@ -810,10 +787,7 @@ document.getElementById('reviewSubmit').addEventListener('click', async () => {
 
   const nick = getProfileNick() || 'Гость';
   const tempId = 'temp_' + Date.now();
-  const optimisticReview = {
-    id: tempId, client_id: tempId, owner: userId, nick,
-    rating: reviewRating, text, comments: [], date: Date.now()
-  };
+  const optimisticReview = { id: tempId, client_id: tempId, owner: userId, nick, rating: reviewRating, text, comments: [], date: Date.now() };
   localReviews.unshift(optimisticReview);
   saveLocalCache();
   await renderReviews(); await renderMyReviews();
@@ -869,9 +843,7 @@ document.getElementById('confirmNo').addEventListener('click', () => {
 
 async function saveQuestion(q) {
   const tempId = 'temp_' + Date.now();
-  const optimisticQuestion = {
-    id: tempId, client_id: tempId, owner: userId, ...q, comments: [], date: Date.now()
-  };
+  const optimisticQuestion = { id: tempId, client_id: tempId, owner: userId, ...q, comments: [], date: Date.now() };
   localQuestions.unshift(optimisticQuestion);
   saveLocalCache();
   await renderQuestions(); await renderMyQuestions();
