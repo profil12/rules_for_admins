@@ -25,16 +25,11 @@ const BOT_USERNAME = 'Vhod_on_site_bot';
 // ===== ХРАНИЛИЩЕ =====
 function getStore(key) { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { return []; } }
 function setStore(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
-function escapeHtml(str) {
-  return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
-}
+function escapeHtml(str) { return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s])); }
 
 // ===== ID ПОЛЬЗОВАТЕЛЯ =====
 let userId = localStorage.getItem('prgram_user_id');
-if (!userId) {
-  userId = 'u_' + Math.random().toString(36).slice(2, 10);
-  localStorage.setItem('prgram_user_id', userId);
-}
+if (!userId) { userId = 'u_' + Math.random().toString(36).slice(2, 10); localStorage.setItem('prgram_user_id', userId); }
 
 // ===== ПРОФИЛЬ =====
 function getProfileNick() { return localStorage.getItem('prgram_nick') || ''; }
@@ -47,13 +42,13 @@ updateProfileDisplay();
 
 // ===== СПИСОК АДМИНОВ =====
 const ADMIN_LIST = {
-  '@Programvlast': { role: 'Основатель', emoji: '👑', roleClass: 'founder' },
-  '@Jester528': { role: 'Совлд', emoji: '🤝', roleClass: 'so-owner' },
-  '@snake_499': { role: 'Админ', emoji: '🛡️', roleClass: 'admin' },
-  '@kitiketeti': { role: 'Совлд', emoji: '🤝', roleClass: 'so-owner' },
-  '@Zhngdnsk': { role: 'Ml.Admin', emoji: '⭐', roleClass: 'ml-admin' },
-  '@phoenixxpo': { role: 'Владелец', emoji: '👑', roleClass: 'owner' },
-  '@JohnDaveyHarrs': { role: 'St.Admin', emoji: '🛡️', roleClass: 'st-admin' },
+  '@Programvlast': { role: 'Основатель', emoji: '👑', roleClass: 'founder', rank: 10 },
+  '@Jester528': { role: 'Совлд', emoji: '🤝', roleClass: 'so-owner', rank: 9 },
+  '@snake_499': { role: 'Админ', emoji: '🛡️', roleClass: 'admin', rank: 7 },
+  '@kitiketeti': { role: 'Совлд', emoji: '🤝', roleClass: 'so-owner', rank: 9 },
+  '@Zhngdnsk': { role: 'Ml.Admin', emoji: '⭐', roleClass: 'ml-admin', rank: 6 },
+  '@phoenixxpo': { role: 'Владелец', emoji: '👑', roleClass: 'owner', rank: 10 },
+  '@JohnDaveyHarrs': { role: 'St.Admin', emoji: '🛡️', roleClass: 'st-admin', rank: 8 },
 };
 const STAFF_ORDER = ['@Programvlast','@Jester528','@snake_499','@kitiketeti','@Zhngdnsk','@phoenixxpo','@JohnDaveyHarrs'];
 
@@ -63,7 +58,7 @@ function getAdminInfo(nick) {
   return ADMIN_LIST[key] || null;
 }
 
-// ===== ГЛОБАЛЬНЫЙ СТАТУС =====
+// ===== СТАТУС ЭМОДЗИ =====
 function getStatusEmoji(nick, remoteEmoji) {
   if (remoteEmoji) return remoteEmoji;
   const saved = localStorage.getItem('prgram_emoji_' + nick);
@@ -71,17 +66,29 @@ function getStatusEmoji(nick, remoteEmoji) {
   const info = getAdminInfo(nick);
   return info ? info.emoji : '';
 }
-function setStatusEmoji(nick, emoji) {
-  localStorage.setItem('prgram_emoji_' + nick, emoji);
+function setStatusEmoji(nick, emoji) { localStorage.setItem('prgram_emoji_' + nick, emoji); }
+
+function getUserStatus(nick, remoteEmoji) {
+  const info = getAdminInfo(nick);
+  if (info) return { emoji: getStatusEmoji(nick, remoteEmoji), role: info.role, roleClass: info.roleClass };
+  return { emoji: '👤', role: 'Участник', roleClass: 'user' };
 }
 
-function nickWithStatus(nick, remoteEmoji) {
+// ===== НИК С СТАТУСОМ И ОНЛАЙНОМ =====
+function nickWithStatus(nick, remoteEmoji, online, customStatus) {
   const info = getAdminInfo(nick);
-  const emoji = getStatusEmoji(nick, remoteEmoji);
-  if (info) {
-    return `${emoji || info.emoji} ${escapeHtml(nick || 'Гость')} <span class="status-tag ${info.roleClass}">${info.role}</span>`;
+  const s = getUserStatus(nick, remoteEmoji);
+  let onlineHtml = '';
+  if (online !== undefined) {
+    onlineHtml = online
+      ? `<span class="online-dot online"></span><span class="online-text online">В сети</span>`
+      : `<span class="online-dot offline"></span><span class="online-text offline">Оффлайн</span>`;
   }
-  return `👤 ${escapeHtml(nick || 'Гость')} <span class="status-tag user">Участник</span>`;
+  let customHtml = '';
+  if (customStatus) {
+    customHtml = `<div class="custom-status">${escapeHtml(customStatus)}</div>`;
+  }
+  return `${s.emoji} ${escapeHtml(nick || 'Гость')} <span class="status-tag ${s.roleClass}">${s.role}</span>${onlineHtml}${customHtml}`;
 }
 
 // ===== СПИСОК СОСТАВА =====
@@ -144,6 +151,11 @@ document.getElementById('profileBtn').addEventListener('click', () => {
   } else {
     group.style.display = 'none';
   }
+  // Кастомный статус — только от St.Moder и выше
+  const customGroup = document.getElementById('customStatusGroup');
+  if (customGroup) {
+    customGroup.style.display = (info && info.rank >= 5) ? 'block' : 'none';
+  }
   profileModal.classList.add('show');
 });
 document.getElementById('profileCancel').addEventListener('click', () => {
@@ -159,11 +171,21 @@ document.getElementById('profileSave').addEventListener('click', async () => {
     setStatusEmoji(nick, emoji);
     try {
       await fetch(`${WORKER_URL}/status`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: nick.replace('@', ''), status_emoji: emoji })
       });
     } catch (e) {}
+    // Кастомный статус
+    const customInput = document.getElementById('customStatusInput');
+    if (customInput && info.rank >= 5) {
+      const cs = customInput.value.trim();
+      try {
+        await fetch(`${WORKER_URL}/custom-status`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: nick.replace('@', ''), custom_status: cs })
+        });
+      } catch (e) {}
+    }
   }
   profileModal.classList.remove('show');
   renderStaff();
@@ -187,11 +209,7 @@ document.getElementById('loginSubmit').addEventListener('click', async () => {
     let attempts = 0;
     loginPoll = setInterval(async () => {
       attempts++;
-      if (attempts > 60) {
-        clearInterval(loginPoll);
-        alert('Время ожидания истекло. Попробуйте снова.');
-        return;
-      }
+      if (attempts > 60) { clearInterval(loginPoll); alert('Время ожидания истекло. Попробуйте снова.'); return; }
       try {
         const r = await fetch(`${WORKER_URL}/check-token?token=${token}`, { cache: 'no-store' });
         const data = await r.json();
@@ -205,22 +223,14 @@ document.getElementById('loginSubmit').addEventListener('click', async () => {
 
           try {
             await fetch(`${WORKER_URL}/register`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                username: data.username || '',
-                id: data.user_id || 0,
-                first_name: data.first_name || ''
-              })
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ username: data.username || '', id: data.user_id || 0, first_name: data.first_name || '' })
             });
           } catch (e) {}
 
           const w = document.getElementById('welcomeOverlay');
           w.classList.add('show');
-          setTimeout(() => {
-            w.classList.remove('show');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }, 2200);
+          setTimeout(() => { w.classList.remove('show'); window.scrollTo({ top: 0, behavior: 'smooth' }); }, 2200);
 
           if (data.username === 'Programvlast') {
             document.getElementById('adminSection').style.display = 'block';
@@ -233,9 +243,7 @@ document.getElementById('loginSubmit').addEventListener('click', async () => {
         }
       } catch (e) {}
     }, 2000);
-  } catch (e) {
-    alert('Ошибка соединения с сервером');
-  }
+  } catch (e) { alert('Ошибка соединения с сервером'); }
 });
 document.getElementById('loginCancel').addEventListener('click', () => {
   playClick();
@@ -257,7 +265,6 @@ async function updateAdminStats() {
 
 // ===== ГРАФИК =====
 let statsChart = null;
-
 async function updateStatsChart() {
   try {
     const res = await fetch(`${WORKER_URL}/stats/chart?t=${Date.now()}`, { cache: 'no-store' });
@@ -271,45 +278,9 @@ async function updateStatsChart() {
       data: {
         labels: data.labels || [],
         datasets: [
-          {
-            label: 'Пользователи',
-            data: data.users || [],
-            borderColor: '#6c8cff',
-            backgroundColor: 'rgba(108,140,255,0.15)',
-            borderWidth: 3,
-            tension: 0.4,
-            fill: false,
-            pointBackgroundColor: '#6c8cff',
-            pointBorderColor: '#fff',
-            pointRadius: 5,
-            pointHoverRadius: 7
-          },
-          {
-            label: 'Отзывы',
-            data: data.reviews || [],
-            borderColor: '#a78bfa',
-            backgroundColor: 'rgba(167,139,250,0.15)',
-            borderWidth: 3,
-            tension: 0.4,
-            fill: false,
-            pointBackgroundColor: '#a78bfa',
-            pointBorderColor: '#fff',
-            pointRadius: 5,
-            pointHoverRadius: 7
-          },
-          {
-            label: 'Вопросы',
-            data: data.questions || [],
-            borderColor: '#f472b6',
-            backgroundColor: 'rgba(244,114,182,0.15)',
-            borderWidth: 3,
-            tension: 0.4,
-            fill: false,
-            pointBackgroundColor: '#f472b6',
-            pointBorderColor: '#fff',
-            pointRadius: 5,
-            pointHoverRadius: 7
-          }
+          { label: 'Пользователи', data: data.users || [], borderColor: '#6c8cff', backgroundColor: 'rgba(108,140,255,0.15)', borderWidth: 3, tension: 0.4, fill: false, pointBackgroundColor: '#6c8cff', pointBorderColor: '#fff', pointRadius: 5, pointHoverRadius: 7 },
+          { label: 'Отзывы', data: data.reviews || [], borderColor: '#a78bfa', backgroundColor: 'rgba(167,139,250,0.15)', borderWidth: 3, tension: 0.4, fill: false, pointBackgroundColor: '#a78bfa', pointBorderColor: '#fff', pointRadius: 5, pointHoverRadius: 7 },
+          { label: 'Вопросы', data: data.questions || [], borderColor: '#f472b6', backgroundColor: 'rgba(244,114,182,0.15)', borderWidth: 3, tension: 0.4, fill: false, pointBackgroundColor: '#f472b6', pointBorderColor: '#fff', pointRadius: 5, pointHoverRadius: 7 }
         ]
       },
       options: {
@@ -317,44 +288,16 @@ async function updateStatsChart() {
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: {
-            position: 'bottom',
-            labels: {
-              color: '#e0e6f0',
-              boxWidth: 16,
-              boxHeight: 3,
-              padding: 14,
-              font: { size: 13, weight: '600' },
-              usePointStyle: true,
-              pointStyle: 'line'
-            }
-          },
-          tooltip: {
-            backgroundColor: 'rgba(20,26,46,0.95)',
-            borderColor: '#6c8cff',
-            borderWidth: 1,
-            titleColor: '#e0e6f0',
-            bodyColor: '#b0b8d0',
-            padding: 12,
-            cornerRadius: 10
-          }
+          legend: { position: 'bottom', labels: { color: '#e0e6f0', boxWidth: 16, boxHeight: 3, padding: 14, font: { size: 13, weight: '600' }, usePointStyle: true, pointStyle: 'line' } },
+          tooltip: { backgroundColor: 'rgba(20,26,46,0.95)', borderColor: '#6c8cff', borderWidth: 1, titleColor: '#e0e6f0', bodyColor: '#b0b8d0', padding: 12, cornerRadius: 10 }
         },
         scales: {
-          x: {
-            ticks: { color: '#8a94b0', font: { size: 11 } },
-            grid: { color: 'rgba(108,140,255,0.08)' }
-          },
-          y: {
-            beginAtZero: true,
-            ticks: { color: '#8a94b0', stepSize: 1, font: { size: 11 } },
-            grid: { color: 'rgba(108,140,255,0.08)' }
-          }
+          x: { ticks: { color: '#8a94b0', font: { size: 11 } }, grid: { color: 'rgba(108,140,255,0.08)' } },
+          y: { beginAtZero: true, ticks: { color: '#8a94b0', stepSize: 1, font: { size: 11 } }, grid: { color: 'rgba(108,140,255,0.08)' } }
         }
       }
     });
-  } catch (e) {
-    console.error('Chart error:', e);
-  }
+  } catch (e) { console.error('Chart error:', e); }
 }
 
 // ===== TOUCH =====
@@ -363,8 +306,7 @@ async function touchUser() {
   if (!nick) return;
   try {
     await fetch(`${WORKER_URL}/touch`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: nick.replace('@', '') })
     });
   } catch (e) {}
@@ -373,10 +315,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) touc
 
 // ===== АККОРДЕОН =====
 document.querySelectorAll('.rank-header').forEach(header => {
-  header.addEventListener('click', () => {
-    playClick();
-    header.parentElement.classList.toggle('open');
-  });
+  header.addEventListener('click', () => { playClick(); header.parentElement.classList.toggle('open'); });
 });
 
 // ===== ПОИСК =====
@@ -394,9 +333,7 @@ document.querySelectorAll('#reviewStars .star').forEach(star => {
   star.addEventListener('click', () => {
     playClick();
     reviewRating = parseInt(star.dataset.value);
-    document.querySelectorAll('#reviewStars .star').forEach(s => {
-      s.classList.toggle('active', parseInt(s.dataset.value) <= reviewRating);
-    });
+    document.querySelectorAll('#reviewStars .star').forEach(s => { s.classList.toggle('active', parseInt(s.dataset.value) <= reviewRating); });
   });
 });
 
@@ -406,9 +343,7 @@ document.querySelectorAll('#questionBugs .bug').forEach(bug => {
   bug.addEventListener('click', () => {
     playClick();
     questionImportance = parseInt(bug.dataset.value);
-    document.querySelectorAll('#questionBugs .bug').forEach(b => {
-      b.classList.toggle('active', parseInt(b.dataset.value) <= questionImportance);
-    });
+    document.querySelectorAll('#questionBugs .bug').forEach(b => { b.classList.toggle('active', parseInt(b.dataset.value) <= questionImportance); });
   });
 });
 
@@ -421,25 +356,12 @@ function launchConfetti() {
   const pieces = [];
   const colors = ['#6c8cff','#a78bfa','#f472b6','#fbbf24','#34d399','#fb7185'];
   for (let i = 0; i < 150; i++) {
-    pieces.push({
-      x: Math.random() * canvas.width,
-      y: -20 - Math.random() * canvas.height,
-      w: 6 + Math.random() * 8, h: 8 + Math.random() * 10,
-      color: colors[Math.floor(Math.random() * colors.length)],
-      vx: (Math.random() - 0.5) * 4, vy: 2 + Math.random() * 4,
-      rot: Math.random() * Math.PI, vrot: (Math.random() - 0.5) * 0.2
-    });
+    pieces.push({ x: Math.random() * canvas.width, y: -20 - Math.random() * canvas.height, w: 6 + Math.random() * 8, h: 8 + Math.random() * 10, color: colors[Math.floor(Math.random() * colors.length)], vx: (Math.random() - 0.5) * 4, vy: 2 + Math.random() * 4, rot: Math.random() * Math.PI, vrot: (Math.random() - 0.5) * 0.2 });
   }
   let frame = 0;
   function animate() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    pieces.forEach(p => {
-      p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.rot += p.vrot;
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
-      ctx.fillStyle = p.color;
-      ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
-      ctx.restore();
-    });
+    pieces.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.rot += p.vrot; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.color; ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h); ctx.restore(); });
     frame++;
     if (frame < 180) requestAnimationFrame(animate);
     else ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -450,27 +372,14 @@ function launchConfetti() {
 // ===== СВАЙП =====
 function attachSwipe(inner, card, onSwipe) {
   let startX = 0, startY = 0, swiping = false;
-  card.addEventListener('touchstart', (e) => {
-    startX = e.touches[0].clientX;
-    startY = e.touches[0].clientY;
-    swiping = false;
-  }, { passive: true });
+  card.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; startY = e.touches[0].clientY; swiping = false; }, { passive: true });
   card.addEventListener('touchmove', (e) => {
     const dx = e.touches[0].clientX - startX;
     const dy = e.touches[0].clientY - startY;
-    if (Math.abs(dx) > Math.abs(dy) && dx < -30) {
-      swiping = true;
-      card.classList.add('swiping');
-      inner.style.transform = `translateX(${Math.max(dx, -90)}px)`;
-    }
+    if (Math.abs(dx) > Math.abs(dy) && dx < -30) { swiping = true; card.classList.add('swiping'); inner.style.transform = `translateX(${Math.max(dx, -90)}px)`; }
   }, { passive: true });
   card.addEventListener('touchend', () => {
-    if (swiping) {
-      card.classList.remove('swiping');
-      inner.style.transform = '';
-      playClick();
-      onSwipe();
-    }
+    if (swiping) { card.classList.remove('swiping'); inner.style.transform = ''; playClick(); onSwipe(); }
     swiping = false;
   });
 }
@@ -481,26 +390,18 @@ let localQuestions = getStore('prgram_local_questions');
 
 function cleanOldTemp() {
   const now = Date.now();
-  const filterOld = (arr) => arr.filter(x => {
-    if (x.id.startsWith('temp_')) return x.date && (now - x.date < 30000);
-    return true;
-  });
+  const filterOld = (arr) => arr.filter(x => { if (x.id.startsWith('temp_')) return x.date && (now - x.date < 30000); return true; });
   localReviews = filterOld(localReviews);
   localQuestions = filterOld(localQuestions);
   saveLocalCache();
 }
-function saveLocalCache() {
-  setStore('prgram_local_reviews', localReviews);
-  setStore('prgram_local_questions', localQuestions);
-}
+function saveLocalCache() { setStore('prgram_local_reviews', localReviews); setStore('prgram_local_questions', localQuestions); }
 function mergeArrays(local, remote) {
   const result = [...remote];
   const remoteClientIds = new Set(remote.map(x => x.client_id).filter(Boolean));
   const remoteIds = new Set(remote.map(x => x.id));
   for (const item of local) {
-    if (item.id.startsWith('temp_')) {
-      if (!remoteClientIds.has(item.id) && !remoteIds.has(item.id)) result.push(item);
-    }
+    if (item.id.startsWith('temp_')) { if (!remoteClientIds.has(item.id) && !remoteIds.has(item.id)) result.push(item); }
   }
   result.sort((a, b) => b.date - a.date);
   return result;
@@ -530,60 +431,29 @@ async function fetchQuestions() {
   } catch (e) { return localQuestions; }
 }
 async function saveReview(review) {
-  try {
-    await fetch(`${WORKER_URL}/reviews`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(review)
-    });
-  } catch (e) {}
+  try { await fetch(`${WORKER_URL}/reviews`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(review) }); } catch (e) {}
 }
 async function saveQuestionRemote(question) {
-  try {
-    await fetch(`${WORKER_URL}/questions`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(question)
-    });
-  } catch (e) {}
+  try { await fetch(`${WORKER_URL}/questions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(question) }); } catch (e) {}
 }
 async function updateReview(id, data) {
-  try {
-    await fetch(`${WORKER_URL}/reviews/${id}`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-  } catch (e) {}
+  try { await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); } catch (e) {}
 }
 async function deleteReview(id) {
-  try {
-    await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'DELETE' });
-    localReviews = localReviews.filter(x => x.id !== id && x.client_id !== id);
-    saveLocalCache();
-  } catch (e) {}
+  try { await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'DELETE' }); localReviews = localReviews.filter(x => x.id !== id && x.client_id !== id); saveLocalCache(); } catch (e) {}
 }
 async function updateQuestion(id, data) {
-  try {
-    await fetch(`${WORKER_URL}/questions/${id}`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-  } catch (e) {}
+  try { await fetch(`${WORKER_URL}/questions/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); } catch (e) {}
 }
 async function deleteQuestion(id) {
-  try {
-    await fetch(`${WORKER_URL}/questions/${id}`, { method: 'DELETE' });
-    localQuestions = localQuestions.filter(x => x.id !== id && x.client_id !== id);
-    saveLocalCache();
-  } catch (e) {}
+  try { await fetch(`${WORKER_URL}/questions/${id}`, { method: 'DELETE' }); localQuestions = localQuestions.filter(x => x.id !== id && x.client_id !== id); saveLocalCache(); } catch (e) {}
 }
 
 // ===== ОТЗЫВЫ =====
 async function renderReviews() {
   const list = document.getElementById('reviewList');
   const reviews = await fetchReviews();
-  if (!reviews.length) {
-    list.innerHTML = '<div class="no-reviews">Пока нет отзывов. Будьте первым! 🌟</div>';
-    return;
-  }
+  if (!reviews.length) { list.innerHTML = '<div class="no-reviews">Пока нет отзывов. Будьте первым! 🌟</div>'; return; }
   list.innerHTML = reviews.map(r => {
     const comments = r.comments || [];
     return `
@@ -591,7 +461,7 @@ async function renderReviews() {
       <div class="swipe-hint">← Свайп<br>коммент</div>
       <div class="review-inner">
         <div class="review-head">
-          <span class="review-nick">${nickWithStatus(r.nick, r.status_emoji)}</span>
+          <span class="review-nick">${nickWithStatus(r.nick, r.status_emoji, r.online, r.custom_status)}</span>
           <span class="review-stars">${'★'.repeat(r.rating)}${'☆'.repeat(6 - r.rating)}</span>
         </div>
         <div class="review-text">${escapeHtml(r.text)}</div>
@@ -602,7 +472,7 @@ async function renderReviews() {
               <div class="swipe-hint">← Свайп<br>ответить</div>
               <div class="comment-inner">
                 <div class="comment-head">
-                  <span class="comment-nick">${nickWithStatus(c.nick, c.status_emoji)}</span>
+                  <span class="comment-nick">${nickWithStatus(c.nick, c.status_emoji, c.online, c.custom_status)}</span>
                   ${c.replyTo ? `<span class="comment-to">→ ${escapeHtml(c.replyTo)}</span>` : ''}
                 </div>
                 <div class="comment-text">${escapeHtml(c.text)}</div>
@@ -624,15 +494,13 @@ async function renderReviews() {
   `}).join('');
 
   list.querySelectorAll('.review-item').forEach(card => {
-    const inner = card.querySelector('.review-inner');
-    const id = card.dataset.id;
+    const inner = card.querySelector('.review-inner'); const id = card.dataset.id;
     attachSwipe(inner, card, () => {
       const block = card.querySelector(`[data-comments="${id}"]`);
       if (block) { block.classList.add('show'); block.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
     });
     card.querySelectorAll('.comment-item').forEach(cc => {
-      const cInner = cc.querySelector('.comment-inner');
-      const cid = cc.dataset.cid;
+      const cInner = cc.querySelector('.comment-inner'); const cid = cc.dataset.cid;
       attachSwipe(cInner, cc, () => {
         const form = cc.querySelector(`[data-reply-form="${cid}"]`);
         if (form) { form.style.display = 'flex'; form.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
@@ -642,8 +510,7 @@ async function renderReviews() {
 
   list.querySelectorAll('[data-toggle-comments]').forEach(btn => {
     btn.addEventListener('click', () => {
-      playClick();
-      const id = btn.dataset.toggleComments;
+      playClick(); const id = btn.dataset.toggleComments;
       const block = list.querySelector(`[data-comments="${id}"]`);
       if (block) block.classList.toggle('show');
     });
@@ -651,46 +518,37 @@ async function renderReviews() {
 
   list.querySelectorAll('[data-r-comment-btn]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      playClick();
-      const id = btn.dataset.rCommentBtn;
+      playClick(); const id = btn.dataset.rCommentBtn;
       const card = btn.closest('.review-item');
       const text = card.querySelector(`[data-r-comment-input="${id}"]`).value.trim();
       if (!text) { alert('Напишите комментарий!'); return; }
       const nick = getProfileNick() || 'Гость';
-      const reviews = await fetchReviews();
-      const rev = reviews.find(x => x.id === id);
+      const reviews = await fetchReviews(); const rev = reviews.find(x => x.id === id);
       if (!rev) return;
       rev.comments = rev.comments || [];
       rev.comments.push({ id: 'c_' + Date.now(), nick, text, date: Date.now() });
       await updateReview(id, { comments: rev.comments });
-      await renderReviews();
-      await renderMyReviews();
-      const nb = document.querySelector(`[data-comments="${id}"]`);
-      if (nb) nb.classList.add('show');
+      await renderReviews(); await renderMyReviews();
+      const nb = document.querySelector(`[data-comments="${id}"]`); if (nb) nb.classList.add('show');
     });
   });
 
   list.querySelectorAll('[data-c-reply-btn]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      playClick();
-      const cid = btn.dataset.cReplyBtn;
-      const cc = btn.closest('.comment-item');
-      const reviewCard = btn.closest('.review-item');
+      playClick(); const cid = btn.dataset.cReplyBtn;
+      const cc = btn.closest('.comment-item'); const reviewCard = btn.closest('.review-item');
       const rid = reviewCard.dataset.id;
       const text = cc.querySelector(`[data-c-reply-input="${cid}"]`).value.trim();
       const replyTo = cc.querySelector(`[data-c-reply-to="${cid}"]`).value.trim();
       if (!text) { alert('Напишите ответ!'); return; }
       const nick = getProfileNick() || 'Гость';
-      const reviews = await fetchReviews();
-      const rev = reviews.find(x => x.id === rid);
+      const reviews = await fetchReviews(); const rev = reviews.find(x => x.id === rid);
       if (!rev) return;
       rev.comments = rev.comments || [];
       rev.comments.push({ id: 'c_' + Date.now(), nick, text, replyTo, date: Date.now() });
       await updateReview(rid, { comments: rev.comments });
-      await renderReviews();
-      await renderMyReviews();
-      const nb = document.querySelector(`[data-comments="${rid}"]`);
-      if (nb) nb.classList.add('show');
+      await renderReviews(); await renderMyReviews();
+      const nb = document.querySelector(`[data-comments="${rid}"]`); if (nb) nb.classList.add('show');
     });
   });
 }
@@ -699,10 +557,7 @@ async function renderReviews() {
 async function renderQuestions() {
   const list = document.getElementById('questionList');
   const questions = await fetchQuestions();
-  if (!questions.length) {
-    list.innerHTML = '<div class="no-reviews">Пока нет вопросов. Задайте первый! ❓</div>';
-    return;
-  }
+  if (!questions.length) { list.innerHTML = '<div class="no-reviews">Пока нет вопросов. Задайте первый! ❓</div>'; return; }
   list.innerHTML = questions.map(q => {
     const comments = q.comments || [];
     return `
@@ -710,7 +565,7 @@ async function renderQuestions() {
       <div class="swipe-hint">← Свайп<br>коммент</div>
       <div class="question-inner">
         <div class="review-head">
-          <span class="review-nick">${nickWithStatus(q.nick, q.status_emoji)}</span>
+          <span class="review-nick">${nickWithStatus(q.nick, q.status_emoji, q.online, q.custom_status)}</span>
           <span class="review-bugs">${'🐛'.repeat(q.importance)}</span>
         </div>
         <div class="review-text">${escapeHtml(q.text)}</div>
@@ -722,7 +577,7 @@ async function renderQuestions() {
               <div class="swipe-hint">← Свайп<br>ответить</div>
               <div class="comment-inner">
                 <div class="comment-head">
-                  <span class="comment-nick">${nickWithStatus(c.nick, c.status_emoji)}</span>
+                  <span class="comment-nick">${nickWithStatus(c.nick, c.status_emoji, c.online, c.custom_status)}</span>
                   ${c.replyTo ? `<span class="comment-to">→ ${escapeHtml(c.replyTo)}</span>` : ''}
                 </div>
                 <div class="comment-text">${escapeHtml(c.text)}</div>
@@ -744,15 +599,13 @@ async function renderQuestions() {
   `}).join('');
 
   list.querySelectorAll('.question-item').forEach(card => {
-    const inner = card.querySelector('.question-inner');
-    const id = card.dataset.id;
+    const inner = card.querySelector('.question-inner'); const id = card.dataset.id;
     attachSwipe(inner, card, () => {
       const block = card.querySelector(`[data-qcomments="${id}"]`);
       if (block) { block.classList.add('show'); block.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
     });
     card.querySelectorAll('.comment-item').forEach(cc => {
-      const cInner = cc.querySelector('.comment-inner');
-      const cid = cc.dataset.cid;
+      const cInner = cc.querySelector('.comment-inner'); const cid = cc.dataset.cid;
       attachSwipe(cInner, cc, () => {
         const form = cc.querySelector(`[data-q-reply-form="${cid}"]`);
         if (form) { form.style.display = 'flex'; form.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
@@ -762,8 +615,7 @@ async function renderQuestions() {
 
   list.querySelectorAll('[data-toggle-qcomments]').forEach(btn => {
     btn.addEventListener('click', () => {
-      playClick();
-      const id = btn.dataset.toggleQcomments;
+      playClick(); const id = btn.dataset.toggleQcomments;
       const block = list.querySelector(`[data-qcomments="${id}"]`);
       if (block) block.classList.toggle('show');
     });
@@ -771,46 +623,37 @@ async function renderQuestions() {
 
   list.querySelectorAll('[data-q-comment-btn]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      playClick();
-      const id = btn.dataset.qCommentBtn;
+      playClick(); const id = btn.dataset.qCommentBtn;
       const card = btn.closest('.question-item');
       const text = card.querySelector(`[data-q-comment-input="${id}"]`).value.trim();
       if (!text) { alert('Напишите комментарий!'); return; }
       const nick = getProfileNick() || 'Гость';
-      const questions = await fetchQuestions();
-      const q = questions.find(x => x.id === id);
+      const questions = await fetchQuestions(); const q = questions.find(x => x.id === id);
       if (!q) return;
       q.comments = q.comments || [];
       q.comments.push({ id: 'c_' + Date.now(), nick, text, date: Date.now() });
       await updateQuestion(id, { comments: q.comments });
-      await renderQuestions();
-      await renderMyQuestions();
-      const nb = document.querySelector(`[data-qcomments="${id}"]`);
-      if (nb) nb.classList.add('show');
+      await renderQuestions(); await renderMyQuestions();
+      const nb = document.querySelector(`[data-qcomments="${id}"]`); if (nb) nb.classList.add('show');
     });
   });
 
   list.querySelectorAll('[data-cq-reply-btn]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      playClick();
-      const cid = btn.dataset.cqReplyBtn;
-      const cc = btn.closest('.comment-item');
-      const questionCard = btn.closest('.question-item');
+      playClick(); const cid = btn.dataset.cqReplyBtn;
+      const cc = btn.closest('.comment-item'); const questionCard = btn.closest('.question-item');
       const qid = questionCard.dataset.id;
       const text = cc.querySelector(`[data-cq-reply-input="${cid}"]`).value.trim();
       const replyTo = cc.querySelector(`[data-cq-reply-to="${cid}"]`).value.trim();
       if (!text) { alert('Напишите ответ!'); return; }
       const nick = getProfileNick() || 'Гость';
-      const questions = await fetchQuestions();
-      const q = questions.find(x => x.id === qid);
+      const questions = await fetchQuestions(); const q = questions.find(x => x.id === qid);
       if (!q) return;
       q.comments = q.comments || [];
       q.comments.push({ id: 'c_' + Date.now(), nick, text, replyTo, date: Date.now() });
       await updateQuestion(qid, { comments: q.comments });
-      await renderQuestions();
-      await renderMyQuestions();
-      const nb = document.querySelector(`[data-qcomments="${qid}"]`);
-      if (nb) nb.classList.add('show');
+      await renderQuestions(); await renderMyQuestions();
+      const nb = document.querySelector(`[data-qcomments="${qid}"]`); if (nb) nb.classList.add('show');
     });
   });
 }
@@ -820,14 +663,11 @@ async function renderMyReviews() {
   const box = document.getElementById('myReviewsList');
   const all = await fetchReviews();
   const reviews = all.filter(r => r.owner === userId);
-  if (!reviews.length) {
-    box.innerHTML = '<div class="no-reviews">Вы ещё не оставляли отзывов.</div>';
-    return;
-  }
+  if (!reviews.length) { box.innerHTML = '<div class="no-reviews">Вы ещё не оставляли отзывов.</div>'; return; }
   box.innerHTML = reviews.map(r => `
     <div class="mine-item" data-mid="${r.id}">
       <div class="review-head">
-        <span class="review-nick">${nickWithStatus(r.nick, r.status_emoji)}</span>
+        <span class="review-nick">${nickWithStatus(r.nick, r.status_emoji, r.online, r.custom_status)}</span>
         <span class="review-stars">${'★'.repeat(r.rating)}${'☆'.repeat(6 - r.rating)}</span>
       </div>
       <div class="review-text">${escapeHtml(r.text)}</div>
@@ -849,36 +689,29 @@ async function renderMyReviews() {
   box.querySelectorAll('[data-edit-stars]').forEach(starBox => {
     starBox.querySelectorAll('.star').forEach(star => {
       star.addEventListener('click', async () => {
-        playClick();
-        const val = parseInt(star.dataset.value);
-        const id = starBox.dataset.editStars;
+        playClick(); const val = parseInt(star.dataset.value); const id = starBox.dataset.editStars;
         await updateReview(id, { rating: val });
-        await renderMyReviews();
-        await renderReviews();
+        await renderMyReviews(); await renderReviews();
       });
     });
   });
 
   box.querySelectorAll('[data-save-review]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      playClick();
-      const id = btn.dataset.saveReview;
+      playClick(); const id = btn.dataset.saveReview;
       const text = box.querySelector(`[data-edit-text="${id}"]`).value.trim();
       if (!text) { alert('Текст не может быть пустым!'); return; }
       await updateReview(id, { text });
-      await renderMyReviews();
-      await renderReviews();
+      await renderMyReviews(); await renderReviews();
     });
   });
 
   box.querySelectorAll('[data-del-review]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      playClick();
-      if (!confirm('Удалить этот отзыв?')) return;
+      playClick(); if (!confirm('Удалить этот отзыв?')) return;
       const id = btn.dataset.delReview;
       await deleteReview(id);
-      await renderMyReviews();
-      await renderReviews();
+      await renderMyReviews(); await renderReviews();
     });
   });
 }
@@ -888,14 +721,11 @@ async function renderMyQuestions() {
   const box = document.getElementById('myQuestionsList');
   const all = await fetchQuestions();
   const questions = all.filter(q => q.owner === userId);
-  if (!questions.length) {
-    box.innerHTML = '<div class="no-reviews">Вы ещё не задавали вопросов.</div>';
-    return;
-  }
+  if (!questions.length) { box.innerHTML = '<div class="no-reviews">Вы ещё не задавали вопросов.</div>'; return; }
   box.innerHTML = questions.map(q => `
     <div class="mine-item ${q.urgent ? 'urgent' : ''}" data-mid="${q.id}">
       <div class="review-head">
-        <span class="review-nick">${nickWithStatus(q.nick, q.status_emoji)}</span>
+        <span class="review-nick">${nickWithStatus(q.nick, q.status_emoji, q.online, q.custom_status)}</span>
         <span class="review-bugs">${'🐛'.repeat(q.importance)}</span>
       </div>
       <div class="review-text">${escapeHtml(q.text)}</div>
@@ -918,41 +748,32 @@ async function renderMyQuestions() {
   box.querySelectorAll('[data-edit-bugs]').forEach(bugBox => {
     bugBox.querySelectorAll('.bug').forEach(bug => {
       bug.addEventListener('click', async () => {
-        playClick();
-        const val = parseInt(bug.dataset.value);
-        const id = bugBox.dataset.editBugs;
-        const questions = await fetchQuestions();
-        const q = questions.find(x => x.id === id);
+        playClick(); const val = parseInt(bug.dataset.value); const id = bugBox.dataset.editBugs;
+        const questions = await fetchQuestions(); const q = questions.find(x => x.id === id);
         if (!q) return;
-        const data = { importance: val };
-        if (val < 5) data.urgent = false;
+        const data = { importance: val }; if (val < 5) data.urgent = false;
         await updateQuestion(id, data);
-        await renderMyQuestions();
-        await renderQuestions();
+        await renderMyQuestions(); await renderQuestions();
       });
     });
   });
 
   box.querySelectorAll('[data-save-question]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      playClick();
-      const id = btn.dataset.saveQuestion;
+      playClick(); const id = btn.dataset.saveQuestion;
       const text = box.querySelector(`[data-edit-qtext="${id}"]`).value.trim();
       if (!text) { alert('Текст не может быть пустым!'); return; }
       await updateQuestion(id, { text });
-      await renderMyQuestions();
-      await renderQuestions();
+      await renderMyQuestions(); await renderQuestions();
     });
   });
 
   box.querySelectorAll('[data-del-question]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      playClick();
-      if (!confirm('Удалить этот вопрос?')) return;
+      playClick(); if (!confirm('Удалить этот вопрос?')) return;
       const id = btn.dataset.delQuestion;
       await deleteQuestion(id);
-      await renderMyQuestions();
-      await renderQuestions();
+      await renderMyQuestions(); await renderQuestions();
     });
   });
 }
@@ -966,14 +787,10 @@ document.getElementById('reviewSubmit').addEventListener('click', async () => {
 
   const nick = getProfileNick() || 'Гость';
   const tempId = 'temp_' + Date.now();
-  const optimisticReview = {
-    id: tempId, client_id: tempId, owner: userId, nick,
-    rating: reviewRating, text, comments: [], date: Date.now()
-  };
+  const optimisticReview = { id: tempId, client_id: tempId, owner: userId, nick, rating: reviewRating, text, comments: [], date: Date.now() };
   localReviews.unshift(optimisticReview);
   saveLocalCache();
-  await renderReviews();
-  await renderMyReviews();
+  await renderReviews(); await renderMyReviews();
 
   const ratingGiven = reviewRating;
   document.getElementById('reviewText').value = '';
@@ -1015,32 +832,21 @@ document.getElementById('questionSubmit').addEventListener('click', () => {
 });
 
 document.getElementById('confirmYes').addEventListener('click', () => {
-  playClick();
-  modal.classList.remove('show');
-  if (pendingQuestion) {
-    saveQuestion({ ...pendingQuestion, urgent: true });
-    pendingQuestion = null;
-  }
+  playClick(); modal.classList.remove('show');
+  if (pendingQuestion) { saveQuestion({ ...pendingQuestion, urgent: true }); pendingQuestion = null; }
 });
 
 document.getElementById('confirmNo').addEventListener('click', () => {
-  playClick();
-  modal.classList.remove('show');
-  if (pendingQuestion) {
-    saveQuestion({ ...pendingQuestion, urgent: false });
-    pendingQuestion = null;
-  }
+  playClick(); modal.classList.remove('show');
+  if (pendingQuestion) { saveQuestion({ ...pendingQuestion, urgent: false }); pendingQuestion = null; }
 });
 
 async function saveQuestion(q) {
   const tempId = 'temp_' + Date.now();
-  const optimisticQuestion = {
-    id: tempId, client_id: tempId, owner: userId, ...q, comments: [], date: Date.now()
-  };
+  const optimisticQuestion = { id: tempId, client_id: tempId, owner: userId, ...q, comments: [], date: Date.now() };
   localQuestions.unshift(optimisticQuestion);
   saveLocalCache();
-  await renderQuestions();
-  await renderMyQuestions();
+  await renderQuestions(); await renderMyQuestions();
 
   document.getElementById('questionText').value = '';
   questionImportance = 0;
@@ -1051,28 +857,16 @@ async function saveQuestion(q) {
 
 // ===== КНОПКИ ОБНОВЛЕНИЯ =====
 document.getElementById('refreshBtn')?.addEventListener('click', async () => {
-  playClick();
-  const btn = document.getElementById('refreshBtn');
-  btn.textContent = '⏳ Обновление...';
-  btn.disabled = true;
-  await renderReviews();
-  await renderQuestions();
-  await renderMyReviews();
-  await renderMyQuestions();
-  btn.textContent = '🔄 Обновить';
-  btn.disabled = false;
+  playClick(); const btn = document.getElementById('refreshBtn');
+  btn.textContent = '⏳ Обновление...'; btn.disabled = true;
+  await renderReviews(); await renderQuestions(); await renderMyReviews(); await renderMyQuestions();
+  btn.textContent = '🔄 Обновить'; btn.disabled = false;
 });
 document.getElementById('refreshQuestionsBtn')?.addEventListener('click', async () => {
-  playClick();
-  const btn = document.getElementById('refreshQuestionsBtn');
-  btn.textContent = '⏳ Обновление...';
-  btn.disabled = true;
-  await renderReviews();
-  await renderQuestions();
-  await renderMyReviews();
-  await renderMyQuestions();
-  btn.textContent = '🔄 Обновить';
-  btn.disabled = false;
+  playClick(); const btn = document.getElementById('refreshQuestionsBtn');
+  btn.textContent = '⏳ Обновление...'; btn.disabled = true;
+  await renderReviews(); await renderQuestions(); await renderMyReviews(); await renderMyQuestions();
+  btn.textContent = '🔄 Обновить'; btn.disabled = false;
 });
 
 // ===== ИНИЦИАЛИЗАЦИЯ =====
