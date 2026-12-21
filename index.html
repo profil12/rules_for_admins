@@ -262,6 +262,10 @@
       <div class="stat-card"><div class="stat-value" id="statRegistered">0</div><div class="stat-label">Зарегистрированных</div></div>
       <div class="stat-card"><div class="stat-value" id="statOnline">0</div><div class="stat-label">Сейчас онлайн</div></div>
     </div>
+    <h3 style="margin-top:24px; color:#a78bfa;">📈 График активности (7 дней)</h3>
+    <div style="background:#0f1425; border-radius:14px; padding:16px; margin-top:12px;">
+      <canvas id="statsChart" height="120"></canvas>
+    </div>
   </div>
 
   <footer><strong>Ꮲr grᴀʍ чᴇᴋи ツ</strong> · Форум сообщества</footer>
@@ -318,12 +322,13 @@
   </div>
 </div>
 
-
 <div class="welcome-overlay" id="welcomeOverlay">
   <div class="welcome-text">Добро пожаловать на форум канала<br>Ꮲr grᴀʍ чᴇᴋи ツ</div>
 </div>
 
 <canvas id="confettiCanvas"></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script src="script.js"></script>
 </body>
 </html>
