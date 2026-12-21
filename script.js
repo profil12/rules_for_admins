@@ -22,38 +22,86 @@ function playClick() {
 const WORKER_URL = 'https://prgram-auth.pen819840.workers.dev';
 const BOT_USERNAME = 'Vhod_on_site_bot';
 
-// ===== ТЕМА (СРАЗУ) =====
-function initTheme() {
-  const saved = localStorage.getItem('prgram_theme') || 'dark';
-  document.documentElement.setAttribute('data-theme', saved);
-  const btn = document.getElementById('themeBtn');
-  if (btn) btn.textContent = saved === 'dark' ? '🌙' : '☀️';
-  console.log('initTheme:', saved, 'btn:', btn ? 'ok' : 'null');
+// ===== ГЛОБАЛЬНАЯ ТЕМА =====
+let globalTheme = 'dark';
+let rainInterval = null;
+let customEmojis = [];
+
+const RAIN_SETS = {
+  dark: [],
+  light: [],
+  cyberpunk: ['💜','💗','⚡','🌀','💎'],
+  neon: ['💚','💙','💎','✨'],
+  newyear: ['❄️','🎄','🎁','⭐','🔔'],
+  christmas: ['❄️','🎄','🎁','⭐','🔔','🎅'],
+  halloween: ['🎃','👻','🦇','🕷️','💀'],
+  fire: ['🔥','💥','⭐'],
+  ice: ['❄️','💎','⭐'],
+  tropic: ['🌴','🌺','☀️','🍹']
+};
+
+async function loadGlobalSettings() {
+  try {
+    const res = await fetch(`${WORKER_URL}/settings?t=${Date.now()}`, { cache: 'no-store' });
+    const data = await res.json();
+    const settings = data.settings || {};
+    globalTheme = settings.global_theme || 'dark';
+    customEmojis = settings.custom_emojis ? JSON.parse(settings.custom_emojis) : [];
+    if (customEmojis.length) RAIN_SETS.custom = customEmojis;
+
+    // ПРИОРИТЕТ: персональная тема → глобальная → dark
+    const userTheme = localStorage.getItem('prgram_theme');
+    const effectiveTheme = userTheme || globalTheme || 'dark';
+
+    document.documentElement.setAttribute('data-theme', effectiveTheme);
+
+    const btn = document.getElementById('themeBtn');
+    if (btn) btn.textContent = effectiveTheme === 'dark' ? '🌙' : '☀️';
+
+    startEmojiRain(effectiveTheme);
+  } catch (e) {}
 }
 
-// Вызываем сразу, если DOM готов, иначе — после загрузки
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initTheme);
-} else {
-  initTheme();
-}
+function startEmojiRain(themeName) {
+  if (rainInterval) clearInterval(rainInterval);
+  const container = document.getElementById('emojiRain');
+  if (!container) return;
+  container.innerHTML = '';
 
-document.addEventListener('DOMContentLoaded', () => {
-  const btn = document.getElementById('themeBtn');
-  if (btn) {
-    btn.addEventListener('click', () => {
+  const set = RAIN_SETS[themeName] || [];
+  if (!set.length) return;
+
+  rainInterval = setInterval(() => {
+    const emoji = set[Math.floor(Math.random() * set.length)];
+    const el = document.createElement('div');
+    el.className = 'rain-emoji';
+    el.textContent = emoji;
+    el.style.left = Math.random() * 100 + '%';
+    el.style.animationDuration = (5 + Math.random() * 5) + 's';
+    el.style.fontSize = (1.5 + Math.random() * 1.5) + 'rem';
+    el.style.animationDelay = Math.random() * 2 + 's';
+
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
       playClick();
-      const current = document.documentElement.getAttribute('data-theme') || 'dark';
-      const next = current === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', next);
-      localStorage.setItem('prgram_theme', next);
-      btn.textContent = next === 'dark' ? '🌙' : '☀️';
-      console.log('Theme switched:', next);
+      createClickEffect(e.clientX, e.clientY, emoji);
+      el.remove();
     });
-  } else {
-    console.warn('themeBtn not found');
-  }
-});
+
+    container.appendChild(el);
+    setTimeout(() => el.remove(), 12000);
+  }, 600);
+}
+
+function createClickEffect(x, y, emoji) {
+  const fx = document.createElement('div');
+  fx.className = 'click-effect';
+  fx.textContent = emoji;
+  fx.style.left = x + 'px';
+  fx.style.top = y + 'px';
+  document.body.appendChild(fx);
+  setTimeout(() => fx.remove(), 700);
+}
 
 // ===== ХРАНИЛИЩЕ =====
 function getStore(key) { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { return []; } }
@@ -169,6 +217,27 @@ async function renderStaff() {
     `;
   }).join('');
 }
+
+// ===== ТЕМА ПОЛЬЗОВАТЕЛЯ =====
+function applyUserTheme(theme) {
+  localStorage.setItem('prgram_theme', theme);
+  document.documentElement.setAttribute('data-theme', theme);
+  const btn = document.getElementById('themeBtn');
+  if (btn) btn.textContent = theme === 'dark' ? '🌙' : '☀️';
+  startEmojiRain(theme);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const btn = document.getElementById('themeBtn');
+  if (btn) {
+    btn.addEventListener('click', () => {
+      playClick();
+      const current = document.documentElement.getAttribute('data-theme') || 'dark';
+      const next = current === 'dark' ? 'light' : 'dark';
+      applyUserTheme(next);
+    });
+  }
+});
 
 // ===== БУРГЕР =====
 const burgerBtn = document.getElementById('burgerBtn');
@@ -944,10 +1013,46 @@ document.getElementById('refreshQuestionsBtn')?.addEventListener('click', async 
   btn.textContent = '🔄 Обновить'; btn.disabled = false;
 });
 
+// ===== АДМИН: ГЛОБАЛЬНАЯ ТЕМА =====
+document.getElementById('applyGlobalTheme')?.addEventListener('click', async () => {
+  playClick();
+  const theme = document.getElementById('globalThemeSelect').value;
+  try {
+    await fetch(`${WORKER_URL}/settings`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ global_theme: theme })
+    });
+    globalTheme = theme;
+    // Если у пользователя нет персональной — применить
+    const userTheme = localStorage.getItem('prgram_theme');
+    if (!userTheme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      startEmojiRain(theme);
+    }
+    alert('Глобальная тема применена: ' + theme);
+  } catch (e) { alert('Ошибка'); }
+});
+
+document.getElementById('saveCustomEmojis')?.addEventListener('click', async () => {
+  playClick();
+  const input = document.getElementById('customEmojisInput').value.trim();
+  const arr = input.split(',').map(s => s.trim()).filter(Boolean);
+  try {
+    await fetch(`${WORKER_URL}/settings`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ custom_emojis: JSON.stringify(arr) })
+    });
+    customEmojis = arr;
+    RAIN_SETS.custom = arr;
+    alert('Сохранено: ' + arr.length + ' эмодзи');
+  } catch (e) { alert('Ошибка'); }
+});
+
 // ===== ИНИЦИАЛИЗАЦИЯ =====
 (async () => {
-  await touchUser();      
-  await renderStaff();    
+  await loadGlobalSettings();
+  await touchUser();
+  await renderStaff();
   renderReviews();
   renderQuestions();
   renderMyReviews();
