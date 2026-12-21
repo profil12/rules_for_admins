@@ -19,6 +19,8 @@
   </div>
 </div>
 
+<div id="emojiRain"></div>
+
 <div class="drawer-overlay" id="drawerOverlay"></div>
 <nav class="drawer" id="drawer">
   <div class="drawer-head">Ꮲr grᴀʍ чᴇᴋи ツ</div>
@@ -269,6 +271,33 @@
     <div style="background:var(--surface-solid); border-radius:14px; padding:16px; margin-top:12px; height:320px; position:relative;">
       <canvas id="statsChart"></canvas>
     </div>
+
+    <h3 style="margin-top:24px; color:#a78bfa;">🎨 Глобальная тема</h3>
+    <div class="form-group" style="margin-top:12px;">
+      <label>Выберите тему для всех пользователей</label>
+      <select class="form-input" id="globalThemeSelect">
+        <option value="dark">🌙 Тёмная</option>
+        <option value="light">☀️ Светлая</option>
+        <option value="cyberpunk">🌆 Киберпанк</option>
+        <option value="neon">🌊 Сине-зелёный неон</option>
+        <option value="newyear">🎄 Новый год</option>
+        <option value="christmas">🎁 Новый год + Рождество</option>
+        <option value="halloween">🎃 Хеллоуин</option>
+        <option value="fire">🔥 Огненная</option>
+        <option value="ice">💎 Ледяная</option>
+        <option value="tropic">🌴 Тропическая</option>
+      </select>
+      <div class="hint">Применится ко всем при следующем обновлении</div>
+    </div>
+    <button class="btn small" id="applyGlobalTheme">Применить тему</button>
+
+    <h3 style="margin-top:24px; color:#a78bfa;">✨ Свои падающие эмодзи</h3>
+    <div class="form-group" style="margin-top:12px;">
+      <label>Введите эмодзи через запятую (или загрузите картинки)</label>
+      <input class="form-input" id="customEmojisInput" placeholder="🌟,❤️,🔥,💎">
+      <div class="hint">Будут падать на сайте для всех (тема «custom»)</div>
+    </div>
+    <button class="btn small" id="saveCustomEmojis">Сохранить эмодзи</button>
   </div>
 
   <footer><strong>Ꮲr grᴀʍ чᴇᴋи ツ</strong> · Форум сообщества</footer>
