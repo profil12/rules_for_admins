@@ -13,7 +13,10 @@
     <span></span><span></span><span></span>
   </button>
   <div class="topbar-title">Ꮲr grᴀʍ чᴇᴋи ツ</div>
-  <button class="profile-btn" id="profileBtn">👤 Мой профиль <span class="p-nick" id="profileNickDisplay"></span></button>
+  <div class="topbar-right">
+    <button class="theme-btn" id="themeBtn" title="Сменить тему">🌙</button>
+    <button class="profile-btn" id="profileBtn">👤 Мой профиль <span class="p-nick" id="profileNickDisplay"></span></button>
+  </div>
 </div>
 
 <div class="drawer-overlay" id="drawerOverlay"></div>
@@ -263,7 +266,7 @@
       <div class="stat-card"><div class="stat-value" id="statOnline">0</div><div class="stat-label">Сейчас онлайн</div></div>
     </div>
     <h3 style="margin-top:24px; color:#a78bfa;">📈 График активности (7 дней)</h3>
-    <div style="background:#0f1425; border-radius:14px; padding:16px; margin-top:12px; height:320px; position:relative;">
+    <div style="background:var(--surface-solid); border-radius:14px; padding:16px; margin-top:12px; height:320px; position:relative;">
       <canvas id="statsChart"></canvas>
     </div>
   </div>
@@ -339,7 +342,6 @@
     </div>
   </div>
 </div>
-
 
 <div class="welcome-overlay" id="welcomeOverlay">
   <div class="welcome-text">Добро пожаловать на форум канала<br>Ꮲr grᴀʍ чᴇᴋи ツ</div>
