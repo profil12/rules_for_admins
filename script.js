@@ -25,11 +25,16 @@ const BOT_USERNAME = 'Vhod_on_site_bot';
 // ===== ХРАНИЛИЩЕ =====
 function getStore(key) { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { return []; } }
 function setStore(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
-function escapeHtml(str) { return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s])); }
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+}
 
 // ===== ID ПОЛЬЗОВАТЕЛЯ =====
 let userId = localStorage.getItem('prgram_user_id');
-if (!userId) { userId = 'u_' + Math.random().toString(36).slice(2, 10); localStorage.setItem('prgram_user_id', userId); }
+if (!userId) {
+  userId = 'u_' + Math.random().toString(36).slice(2, 10);
+  localStorage.setItem('prgram_user_id', userId);
+}
 
 // ===== ПРОФИЛЬ =====
 function getProfileNick() { return localStorage.getItem('prgram_nick') || ''; }
@@ -58,53 +63,74 @@ function getAdminInfo(nick) {
   return ADMIN_LIST[key] || null;
 }
 
-// ===== СТАТУС ЭМОДЗИ =====
+// ===== ГЛОБАЛЬНЫЙ СТАТУС ЭМОДЗИ =====
 function getStatusEmoji(nick, remoteEmoji) {
+  // 1. Серверный — приоритет
   if (remoteEmoji) return remoteEmoji;
+  // 2. Локальный (для себя)
   const saved = localStorage.getItem('prgram_emoji_' + nick);
   if (saved) return saved;
+  // 3. Дефолтный из списка админов
   const info = getAdminInfo(nick);
   return info ? info.emoji : '';
 }
 function setStatusEmoji(nick, emoji) { localStorage.setItem('prgram_emoji_' + nick, emoji); }
 
-function getUserStatus(nick, remoteEmoji) {
-  const info = getAdminInfo(nick);
-  if (info) return { emoji: getStatusEmoji(nick, remoteEmoji), role: info.role, roleClass: info.roleClass };
-  return { emoji: '👤', role: 'Участник', roleClass: 'user' };
-}
-
-// ===== НИК С СТАТУСОМ И ОНЛАЙНОМ =====
+// ===== НИК С СТАТУСОМ + ОНЛАЙН + КАСТОМ =====
 function nickWithStatus(nick, remoteEmoji, online, customStatus) {
   const info = getAdminInfo(nick);
-  const s = getUserStatus(nick, remoteEmoji);
+  const emoji = getStatusEmoji(nick, remoteEmoji);
+
+  let roleHtml = info
+    ? `<span class="status-tag ${info.roleClass}">${info.role}</span>`
+    : `<span class="status-tag user">Участник</span>`;
+
   let onlineHtml = '';
   if (online !== undefined) {
     onlineHtml = online
       ? `<span class="online-dot online"></span><span class="online-text online">В сети</span>`
       : `<span class="online-dot offline"></span><span class="online-text offline">Оффлайн</span>`;
   }
-  let customHtml = '';
-  if (customStatus) {
-    customHtml = `<div class="custom-status">${escapeHtml(customStatus)}</div>`;
-  }
-  return `${s.emoji} ${escapeHtml(nick || 'Гость')} <span class="status-tag ${s.roleClass}">${s.role}</span>${onlineHtml}${customHtml}`;
+
+  let customHtml = customStatus ? `<div class="custom-status">${escapeHtml(customStatus)}</div>` : '';
+
+  return `${emoji || '👤'} ${escapeHtml(nick || 'Гость')} ${roleHtml}${onlineHtml}${customHtml}`;
 }
 
-// ===== СПИСОК СОСТАВА =====
-function renderStaff() {
+// ===== СПИСОК СОСТАВА С ОНЛАЙНОМ =====
+async function renderStaff() {
   const grid = document.querySelector('.staff-grid');
   if (!grid) return;
+
+  // Тянем пользователей из D1
+  let usersMap = {};
+  try {
+    const res = await fetch(`${WORKER_URL}/users?t=${Date.now()}`, { cache: 'no-store' });
+    const data = await res.json();
+    (data.users || []).forEach(u => { usersMap[u.username] = u; });
+  } catch (e) {}
+
   grid.innerHTML = STAFF_ORDER.map(nick => {
     const info = getAdminInfo(nick);
     if (!info) return '';
-    const emoji = getStatusEmoji(nick);
+    const uname = nick.replace('@', '');
+    const user = usersMap[uname];
+    const emoji = user?.status_emoji || getStatusEmoji(nick);
+    const online = user?.online || false;
+    const custom = user?.custom_status || '';
+
+    const onlineHtml = online
+      ? `<div class="staff-online"><span class="online-dot online"></span><span class="online-text online">В сети</span></div>`
+      : `<div class="staff-online"><span class="online-dot offline"></span><span class="online-text offline">Оффлайн</span></div>`;
+
     return `
       <div class="staff-card">
         <div class="staff-avatar">${emoji || info.emoji}</div>
         <div class="staff-info">
           <div class="staff-nick">${escapeHtml(nick)}</div>
           <div class="staff-role ${info.roleClass}">${info.role}</div>
+          ${onlineHtml}
+          ${custom ? `<div class="custom-status">${escapeHtml(custom)}</div>` : ''}
         </div>
       </div>
     `;
@@ -134,27 +160,38 @@ drawer.querySelectorAll('a').forEach(a => {
   });
 });
 
-// ===== ПРОФИЛЬ =====
+// ===== МОДАЛКА ПРОФИЛЯ =====
 const profileModal = document.getElementById('profileModal');
-document.getElementById('profileBtn').addEventListener('click', () => {
+document.getElementById('profileBtn').addEventListener('click', async () => {
   playClick();
   if (localStorage.getItem('prgram_logged_in') !== 'true') {
     document.getElementById('loginModal').classList.add('show');
     return;
   }
-  document.getElementById('profileNickInput').value = getProfileNick();
-  const info = getAdminInfo(getProfileNick());
+  const nick = getProfileNick();
+  document.getElementById('profileNickInput').value = nick;
+  const info = getAdminInfo(nick);
   const group = document.getElementById('statusEmojiGroup');
+  const customGroup = document.getElementById('customStatusGroup');
+
   if (info) {
     group.style.display = 'block';
-    document.getElementById('statusEmojiSelect').value = getStatusEmoji(getProfileNick());
+    document.getElementById('statusEmojiSelect').value = getStatusEmoji(nick);
+
+    if (info.rank >= 5) {
+      customGroup.style.display = 'block';
+      try {
+        const res = await fetch(`${WORKER_URL}/users?t=${Date.now()}`, { cache: 'no-store' });
+        const data = await res.json();
+        const user = (data.users || []).find(u => u.username === nick.replace('@', ''));
+        document.getElementById('customStatusInput').value = user?.custom_status || '';
+      } catch (e) {}
+    } else {
+      customGroup.style.display = 'none';
+    }
   } else {
     group.style.display = 'none';
-  }
-  // Кастомный статус — только от St.Moder и выше
-  const customGroup = document.getElementById('customStatusGroup');
-  if (customGroup) {
-    customGroup.style.display = (info && info.rank >= 5) ? 'block' : 'none';
+    customGroup.style.display = 'none';
   }
   profileModal.classList.add('show');
 });
@@ -175,7 +212,7 @@ document.getElementById('profileSave').addEventListener('click', async () => {
         body: JSON.stringify({ username: nick.replace('@', ''), status_emoji: emoji })
       });
     } catch (e) {}
-    // Кастомный статус
+
     const customInput = document.getElementById('customStatusInput');
     if (customInput && info.rank >= 5) {
       const cs = customInput.value.trim();
@@ -188,7 +225,7 @@ document.getElementById('profileSave').addEventListener('click', async () => {
     }
   }
   profileModal.classList.remove('show');
-  renderStaff();
+  await renderStaff();
   renderReviews();
   renderQuestions();
   renderMyReviews();
@@ -237,7 +274,7 @@ document.getElementById('loginSubmit').addEventListener('click', async () => {
             document.getElementById('adminLink').style.display = 'block';
             updateAdminStats();
           }
-          renderStaff();
+          await renderStaff();
           renderReviews();
           renderQuestions();
         }
