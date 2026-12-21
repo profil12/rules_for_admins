@@ -444,3 +444,35 @@ footer strong { color: #6c8cff; text-shadow: 0 0 12px rgba(108,140,255,0.4); }
   font-style: italic;
   margin-left: 6px;
 }
+/* Онлайн-точка */
+.online-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.online-dot.online { background: #34d399; box-shadow: 0 0 8px #34d399; animation: pulseOnline 1.5s ease-in-out infinite; }
+.online-dot.offline { background: #5a6480; }
+@keyframes pulseOnline {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(1.2); }
+}
+.online-text {
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+.online-text.online { color: #34d399; }
+.online-text.offline { color: #5a6480; }
+
+/* Кастомный статус */
+.custom-status {
+  font-size: 0.8rem;
+  color: #a78bfa;
+  font-style: italic;
+  margin-top: 2px;
+  padding-left: 20px;
+}
