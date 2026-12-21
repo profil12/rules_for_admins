@@ -355,23 +355,37 @@ function attachSwipe(inner, card, onSwipe) {
 let localReviews = getStore('prgram_local_reviews');
 let localQuestions = getStore('prgram_local_questions');
 
+function cleanOldTemp() {
+  const now = Date.now();
+  const filterOld = (arr) => arr.filter(x => {
+    if (x.id.startsWith('temp_')) {
+      return x.date && (now - x.date < 30000);
+    }
+    return true;
+  });
+  localReviews = filterOld(localReviews);
+  localQuestions = filterOld(localQuestions);
+  saveLocalCache();
+}
+
 function saveLocalCache() {
   setStore('prgram_local_reviews', localReviews);
   setStore('prgram_local_questions', localQuestions);
 }
 
 function mergeArrays(local, remote) {
-  const map = new Map();
-  local.forEach(x => map.set(x.id, x));
-  remote.forEach(x => map.set(x.id, x));
-
-  // Убираем temp_, если сервер уже вернул client_id
-  const result = [];
+  const result = [...remote];
   const remoteClientIds = new Set(remote.map(x => x.client_id).filter(Boolean));
-  for (const [id, item] of map.entries()) {
-    if (id.startsWith('temp_') && remoteClientIds.has(id)) continue;
-    result.push(item);
+  const remoteIds = new Set(remote.map(x => x.id));
+
+  for (const item of local) {
+    if (item.id.startsWith('temp_')) {
+      if (!remoteClientIds.has(item.id) && !remoteIds.has(item.id)) {
+        result.push(item);
+      }
+    }
   }
+
   result.sort((a, b) => b.date - a.date);
   return result;
 }
@@ -379,6 +393,7 @@ function mergeArrays(local, remote) {
 // ===== API =====
 async function fetchReviews() {
   try {
+    cleanOldTemp();
     const res = await fetch(`${WORKER_URL}/reviews?t=${Date.now()}`, { cache: 'no-store' });
     const data = await res.json();
     const remote = data.reviews || [];
@@ -389,6 +404,7 @@ async function fetchReviews() {
 }
 async function fetchQuestions() {
   try {
+    cleanOldTemp();
     const res = await fetch(`${WORKER_URL}/questions?t=${Date.now()}`, { cache: 'no-store' });
     const data = await res.json();
     const remote = data.questions || [];
@@ -422,7 +438,11 @@ async function updateReview(id, data) {
   } catch (e) {}
 }
 async function deleteReview(id) {
-  try { await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'DELETE' }); } catch (e) {}
+  try {
+    await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'DELETE' });
+    localReviews = localReviews.filter(x => x.id !== id && x.client_id !== id);
+    saveLocalCache();
+  } catch (e) {}
 }
 async function updateQuestion(id, data) {
   try {
@@ -433,7 +453,11 @@ async function updateQuestion(id, data) {
   } catch (e) {}
 }
 async function deleteQuestion(id) {
-  try { await fetch(`${WORKER_URL}/questions/${id}`, { method: 'DELETE' }); } catch (e) {}
+  try {
+    await fetch(`${WORKER_URL}/questions/${id}`, { method: 'DELETE' });
+    localQuestions = localQuestions.filter(x => x.id !== id && x.client_id !== id);
+    saveLocalCache();
+  } catch (e) {}
 }
 
 // ===== ОТЗЫВЫ =====
@@ -737,8 +761,6 @@ async function renderMyReviews() {
       if (!confirm('Удалить этот отзыв?')) return;
       const id = btn.dataset.delReview;
       await deleteReview(id);
-      localReviews = localReviews.filter(x => x.id !== id);
-      saveLocalCache();
       await renderMyReviews();
       await renderReviews();
     });
@@ -813,8 +835,6 @@ async function renderMyQuestions() {
       if (!confirm('Удалить этот вопрос?')) return;
       const id = btn.dataset.delQuestion;
       await deleteQuestion(id);
-      localQuestions = localQuestions.filter(x => x.id !== id);
-      saveLocalCache();
       await renderMyQuestions();
       await renderQuestions();
     });
