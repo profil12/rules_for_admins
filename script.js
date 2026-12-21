@@ -136,6 +136,23 @@ async function renderStaff() {
   }).join('');
 }
 
+// ===== ТЕМА =====
+function initTheme() {
+  const saved = localStorage.getItem('prgram_theme') || 'dark';
+  document.documentElement.setAttribute('data-theme', saved);
+  const btn = document.getElementById('themeBtn');
+  if (btn) btn.textContent = saved === 'dark' ? '🌙' : '☀️';
+}
+document.getElementById('themeBtn')?.addEventListener('click', () => {
+  playClick();
+  const current = document.documentElement.getAttribute('data-theme') || 'dark';
+  const next = current === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('prgram_theme', next);
+  const btn = document.getElementById('themeBtn');
+  if (btn) btn.textContent = next === 'dark' ? '🌙' : '☀️';
+});
+
 // ===== БУРГЕР =====
 const burgerBtn = document.getElementById('burgerBtn');
 const drawer = document.getElementById('drawer');
@@ -273,6 +290,7 @@ document.getElementById('loginSubmit').addEventListener('click', async () => {
             document.getElementById('adminLink').style.display = 'block';
             updateAdminStats();
           }
+          await touchUser();
           await renderStaff();
           renderReviews();
           renderQuestions();
@@ -895,24 +913,32 @@ async function saveQuestion(q) {
 document.getElementById('refreshBtn')?.addEventListener('click', async () => {
   playClick(); const btn = document.getElementById('refreshBtn');
   btn.textContent = '⏳ Обновление...'; btn.disabled = true;
+  await touchUser();
+  await renderStaff();
   await renderReviews(); await renderQuestions(); await renderMyReviews(); await renderMyQuestions();
   btn.textContent = '🔄 Обновить'; btn.disabled = false;
 });
 document.getElementById('refreshQuestionsBtn')?.addEventListener('click', async () => {
   playClick(); const btn = document.getElementById('refreshQuestionsBtn');
   btn.textContent = '⏳ Обновление...'; btn.disabled = true;
+  await touchUser();
+  await renderStaff();
   await renderReviews(); await renderQuestions(); await renderMyReviews(); await renderMyQuestions();
   btn.textContent = '🔄 Обновить'; btn.disabled = false;
 });
 
 // ===== ИНИЦИАЛИЗАЦИЯ =====
-renderStaff();
-renderReviews();
-renderQuestions();
-renderMyReviews();
-renderMyQuestions();
-updateAdminStats();
-touchUser();
+initTheme();
+
+(async () => {
+  await touchUser();     
+  await renderStaff();    
+  renderReviews();
+  renderQuestions();
+  renderMyReviews();
+  renderMyQuestions();
+  updateAdminStats();
+})();
 
 if (localStorage.getItem('prgram_logged_in') === 'true' && getProfileNick() === '@Programvlast') {
   document.getElementById('adminSection').style.display = 'block';
