@@ -57,21 +57,25 @@ function getAdminInfo(nick) {
   const key = nick.startsWith('@') ? nick : '@' + nick;
   return ADMIN_LIST[key] || null;
 }
+// ===== СТАТУС ЭМОДЗИ =====
 function getStatusEmoji(nick, remoteEmoji) {
-  const info = getAdminInfo(nick);
+
   if (remoteEmoji) return remoteEmoji;
-  if (info) return info.emoji;
-  return '';
-}
-function setStatusEmoji(nick, emoji) { localStorage.setItem('prgram_emoji_' + nick, emoji); }
-function getUserStatus(nick, remoteEmoji) {
+ 
+  const saved = localStorage.getItem('prgram_emoji_' + nick);
+  if (saved) return saved;
+
   const info = getAdminInfo(nick);
-  if (info) return { emoji: getStatusEmoji(nick, remoteEmoji) || info.emoji, role: info.role, roleClass: info.roleClass };
-  return { emoji: '👤', role: 'Участник', roleClass: 'user' };
+  return info ? info.emoji : '';
 }
-function nickWithStatus(nick, remoteEmoji) {
-  const s = getUserStatus(nick, remoteEmoji);
-  return `${s.emoji} ${escapeHtml(nick || 'Гость')} <span class="status-tag ${s.roleClass}">${s.role}</span>`;
+
+function nickWithStatus(r.nick, r.status_emoji) {
+  const info = getAdminInfo(nick);
+  const emoji = getStatusEmoji(nick, remoteEmoji);
+  if (info) {
+    return `${emoji || info.emoji} ${escapeHtml(nick || 'Гость')} <span class="status-tag ${info.roleClass}">${info.role}</span>`;
+  }
+  return `👤 ${escapeHtml(nick || 'Гость')} <span class="status-tag user">Участник</span>`;
 }
 
 // ===== СПИСОК СОСТАВА =====
