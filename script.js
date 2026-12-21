@@ -65,12 +65,9 @@ function getAdminInfo(nick) {
 
 // ===== ГЛОБАЛЬНЫЙ СТАТУС ЭМОДЗИ =====
 function getStatusEmoji(nick, remoteEmoji) {
-  // 1. Серверный — приоритет
   if (remoteEmoji) return remoteEmoji;
-  // 2. Локальный (для себя)
   const saved = localStorage.getItem('prgram_emoji_' + nick);
   if (saved) return saved;
-  // 3. Дефолтный из списка админов
   const info = getAdminInfo(nick);
   return info ? info.emoji : '';
 }
@@ -102,20 +99,22 @@ async function renderStaff() {
   const grid = document.querySelector('.staff-grid');
   if (!grid) return;
 
-  // Тянем пользователей из D1
   let usersMap = {};
   try {
     const res = await fetch(`${WORKER_URL}/users?t=${Date.now()}`, { cache: 'no-store' });
     const data = await res.json();
     (data.users || []).forEach(u => { usersMap[u.username] = u; });
-  } catch (e) {}
+  } catch (e) {
+    console.error('Failed to load users:', e);
+  }
 
   grid.innerHTML = STAFF_ORDER.map(nick => {
     const info = getAdminInfo(nick);
     if (!info) return '';
     const uname = nick.replace('@', '');
     const user = usersMap[uname];
-    const emoji = user?.status_emoji || getStatusEmoji(nick);
+
+    const emoji = (user && user.status_emoji) || localStorage.getItem('prgram_emoji_' + nick) || info.emoji;
     const online = user?.online || false;
     const custom = user?.custom_status || '';
 
@@ -125,7 +124,7 @@ async function renderStaff() {
 
     return `
       <div class="staff-card">
-        <div class="staff-avatar">${emoji || info.emoji}</div>
+        <div class="staff-avatar">${emoji}</div>
         <div class="staff-info">
           <div class="staff-nick">${escapeHtml(nick)}</div>
           <div class="staff-role ${info.roleClass}">${info.role}</div>
@@ -342,7 +341,7 @@ async function touchUser() {
   const nick = getProfileNick();
   if (!nick) return;
   try {
-    await fetch(`${WORKER_URL}/touch`, {
+    await fetch(`${WORKER_URL}/register`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: nick.replace('@', '') })
     });
