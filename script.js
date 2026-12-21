@@ -22,6 +22,39 @@ function playClick() {
 const WORKER_URL = 'https://prgram-auth.pen819840.workers.dev';
 const BOT_USERNAME = 'Vhod_on_site_bot';
 
+// ===== ТЕМА (СРАЗУ) =====
+function initTheme() {
+  const saved = localStorage.getItem('prgram_theme') || 'dark';
+  document.documentElement.setAttribute('data-theme', saved);
+  const btn = document.getElementById('themeBtn');
+  if (btn) btn.textContent = saved === 'dark' ? '🌙' : '☀️';
+  console.log('initTheme:', saved, 'btn:', btn ? 'ok' : 'null');
+}
+
+// Вызываем сразу, если DOM готов, иначе — после загрузки
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initTheme);
+} else {
+  initTheme();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const btn = document.getElementById('themeBtn');
+  if (btn) {
+    btn.addEventListener('click', () => {
+      playClick();
+      const current = document.documentElement.getAttribute('data-theme') || 'dark';
+      const next = current === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('prgram_theme', next);
+      btn.textContent = next === 'dark' ? '🌙' : '☀️';
+      console.log('Theme switched:', next);
+    });
+  } else {
+    console.warn('themeBtn not found');
+  }
+});
+
 // ===== ХРАНИЛИЩЕ =====
 function getStore(key) { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { return []; } }
 function setStore(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
@@ -41,7 +74,8 @@ function getProfileNick() { return localStorage.getItem('prgram_nick') || ''; }
 function setProfileNick(n) { localStorage.setItem('prgram_nick', n); }
 function updateProfileDisplay() {
   const n = getProfileNick();
-  document.getElementById('profileNickDisplay').textContent = n ? '(' + n + ')' : '';
+  const el = document.getElementById('profileNickDisplay');
+  if (el) el.textContent = n ? '(' + n + ')' : '';
 }
 updateProfileDisplay();
 
@@ -136,39 +170,22 @@ async function renderStaff() {
   }).join('');
 }
 
-// ===== ТЕМА =====
-function initTheme() {
-  const saved = localStorage.getItem('prgram_theme') || 'dark';
-  document.documentElement.setAttribute('data-theme', saved);
-  const btn = document.getElementById('themeBtn');
-  if (btn) btn.textContent = saved === 'dark' ? '🌙' : '☀️';
-}
-document.getElementById('themeBtn')?.addEventListener('click', () => {
-  playClick();
-  const current = document.documentElement.getAttribute('data-theme') || 'dark';
-  const next = current === 'dark' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', next);
-  localStorage.setItem('prgram_theme', next);
-  const btn = document.getElementById('themeBtn');
-  if (btn) btn.textContent = next === 'dark' ? '🌙' : '☀️';
-});
-
 // ===== БУРГЕР =====
 const burgerBtn = document.getElementById('burgerBtn');
 const drawer = document.getElementById('drawer');
 const drawerOverlay = document.getElementById('drawerOverlay');
-burgerBtn.addEventListener('click', () => {
+burgerBtn?.addEventListener('click', () => {
   playClick();
   burgerBtn.classList.toggle('open');
   drawer.classList.toggle('open');
   drawerOverlay.classList.toggle('show');
 });
-drawerOverlay.addEventListener('click', () => {
+drawerOverlay?.addEventListener('click', () => {
   burgerBtn.classList.remove('open');
   drawer.classList.remove('open');
   drawerOverlay.classList.remove('show');
 });
-drawer.querySelectorAll('a').forEach(a => {
+drawer?.querySelectorAll('a').forEach(a => {
   a.addEventListener('click', () => {
     burgerBtn.classList.remove('open');
     drawer.classList.remove('open');
@@ -178,7 +195,7 @@ drawer.querySelectorAll('a').forEach(a => {
 
 // ===== МОДАЛКА ПРОФИЛЯ =====
 const profileModal = document.getElementById('profileModal');
-document.getElementById('profileBtn').addEventListener('click', async () => {
+document.getElementById('profileBtn')?.addEventListener('click', async () => {
   playClick();
   if (localStorage.getItem('prgram_logged_in') !== 'true') {
     document.getElementById('loginModal').classList.add('show');
@@ -211,11 +228,11 @@ document.getElementById('profileBtn').addEventListener('click', async () => {
   }
   profileModal.classList.add('show');
 });
-document.getElementById('profileCancel').addEventListener('click', () => {
+document.getElementById('profileCancel')?.addEventListener('click', () => {
   playClick();
   profileModal.classList.remove('show');
 });
-document.getElementById('profileSave').addEventListener('click', async () => {
+document.getElementById('profileSave')?.addEventListener('click', async () => {
   playClick();
   const nick = getProfileNick();
   const info = getAdminInfo(nick);
@@ -250,7 +267,7 @@ document.getElementById('profileSave').addEventListener('click', async () => {
 
 // ===== ВХОД =====
 let loginPoll = null;
-document.getElementById('loginSubmit').addEventListener('click', async () => {
+document.getElementById('loginSubmit')?.addEventListener('click', async () => {
   playClick();
   try {
     const res = await fetch(`${WORKER_URL}/create-token`, { cache: 'no-store' });
@@ -299,7 +316,7 @@ document.getElementById('loginSubmit').addEventListener('click', async () => {
     }, 2000);
   } catch (e) { alert('Ошибка соединения с сервером'); }
 });
-document.getElementById('loginCancel').addEventListener('click', () => {
+document.getElementById('loginCancel')?.addEventListener('click', () => {
   playClick();
   if (loginPoll) clearInterval(loginPoll);
   document.getElementById('loginModal').classList.remove('show');
@@ -373,7 +390,7 @@ document.querySelectorAll('.rank-header').forEach(header => {
 });
 
 // ===== ПОИСК =====
-document.getElementById('search').addEventListener('input', (e) => {
+document.getElementById('search')?.addEventListener('input', (e) => {
   const query = e.target.value.toLowerCase();
   document.querySelectorAll('.rank-card').forEach(card => {
     const text = card.textContent.toLowerCase() + ' ' + (card.dataset.search || '');
@@ -833,7 +850,7 @@ async function renderMyQuestions() {
 }
 
 // ===== ОТПРАВКА ОТЗЫВА =====
-document.getElementById('reviewSubmit').addEventListener('click', async () => {
+document.getElementById('reviewSubmit')?.addEventListener('click', async () => {
   playClick();
   const text = document.getElementById('reviewText').value.trim();
   if (!text) { alert('Напишите отзыв, пожалуйста!'); return; }
@@ -870,7 +887,7 @@ document.getElementById('reviewSubmit').addEventListener('click', async () => {
 let pendingQuestion = null;
 const modal = document.getElementById('confirmModal');
 
-document.getElementById('questionSubmit').addEventListener('click', () => {
+document.getElementById('questionSubmit')?.addEventListener('click', () => {
   playClick();
   const text = document.getElementById('questionText').value.trim();
   if (!text) { alert('Напишите вопрос или предложение!'); return; }
@@ -885,12 +902,12 @@ document.getElementById('questionSubmit').addEventListener('click', () => {
   }
 });
 
-document.getElementById('confirmYes').addEventListener('click', () => {
+document.getElementById('confirmYes')?.addEventListener('click', () => {
   playClick(); modal.classList.remove('show');
   if (pendingQuestion) { saveQuestion({ ...pendingQuestion, urgent: true }); pendingQuestion = null; }
 });
 
-document.getElementById('confirmNo').addEventListener('click', () => {
+document.getElementById('confirmNo')?.addEventListener('click', () => {
   playClick(); modal.classList.remove('show');
   if (pendingQuestion) { saveQuestion({ ...pendingQuestion, urgent: false }); pendingQuestion = null; }
 });
@@ -928,10 +945,8 @@ document.getElementById('refreshQuestionsBtn')?.addEventListener('click', async 
 });
 
 // ===== ИНИЦИАЛИЗАЦИЯ =====
-initTheme();
-
 (async () => {
-  await touchUser();     
+  await touchUser();      
   await renderStaff();    
   renderReviews();
   renderQuestions();
