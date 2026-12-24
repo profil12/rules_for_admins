@@ -50,8 +50,9 @@ async function loadGlobalSettings() {
     uploadedImages = settings.uploaded_images ? JSON.parse(settings.uploaded_images) : [];
     if (customEmojis.length) RAIN_SETS.custom = customEmojis;
 
+    // ПРИОРИТЕТ: глобальная тема (админ) → персональная → dark
     const userTheme = localStorage.getItem('prgram_theme');
-    const effectiveTheme = userTheme || globalTheme || 'dark';
+    const effectiveTheme = globalTheme || userTheme || 'dark';
 
     document.documentElement.setAttribute('data-theme', effectiveTheme);
 
@@ -77,10 +78,12 @@ function startEmojiRain(themeName) {
   const container = ensureRainContainer();
   container.innerHTML = '';
 
-  const set = RAIN_SETS[themeName] || [];
+  const themeSet = RAIN_SETS[themeName] || [];
+  const customSet = customEmojis || [];
   const images = uploadedImages || [];
 
-  if (!set.length && !images.length) return;
+  const combined = [...new Set([...themeSet, ...customSet])];
+  if (!combined.length && !images.length) return;
 
   rainInterval = setInterval(() => {
     const useImage = images.length && Math.random() < 0.5;
@@ -91,11 +94,10 @@ function startEmojiRain(themeName) {
       el.src = imgSrc;
       el.style.left = Math.random() * 100 + '%';
       el.style.animationDuration = (5 + Math.random() * 5) + 's';
-      el.style.fontSize = (1.5 + Math.random() * 1.5) + 'rem';
-      el.style.animationDelay = Math.random() * 2 + 's';
       el.style.width = '40px';
       el.style.height = '40px';
       el.style.objectFit = 'contain';
+      el.style.animationDelay = Math.random() * 2 + 's';
 
       el.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -107,7 +109,8 @@ function startEmojiRain(themeName) {
       container.appendChild(el);
       setTimeout(() => el.remove(), 12000);
     } else {
-      const emoji = set[Math.floor(Math.random() * set.length)];
+      const pool = combined.length ? combined : ['👤'];
+      const emoji = pool[Math.floor(Math.random() * pool.length)];
       const el = document.createElement('div');
       el.className = 'rain-emoji';
       el.textContent = emoji;
@@ -1068,11 +1071,9 @@ document.getElementById('applyGlobalTheme')?.addEventListener('click', async () 
       body: JSON.stringify({ global_theme: theme })
     });
     globalTheme = theme;
-    const userTheme = localStorage.getItem('prgram_theme');
-    if (!userTheme) {
-      document.documentElement.setAttribute('data-theme', theme);
-      startEmojiRain(theme);
-    }
+    localStorage.removeItem('prgram_theme');
+    document.documentElement.setAttribute('data-theme', theme);
+    startEmojiRain(theme);
     alert('Глобальная тема применена: ' + theme);
   } catch (e) { alert('Ошибка'); }
 });
@@ -1088,6 +1089,7 @@ document.getElementById('saveCustomEmojis')?.addEventListener('click', async () 
     });
     customEmojis = arr;
     RAIN_SETS.custom = arr;
+    startEmojiRain(document.documentElement.getAttribute('data-theme') || globalTheme);
     alert('Сохранено: ' + arr.length + ' эмодзи');
   } catch (e) { alert('Ошибка'); }
 });
@@ -1148,6 +1150,7 @@ document.getElementById('saveImageEmojis')?.addEventListener('click', async () =
     uploadedImages = [...pendingImages];
     pendingImages = [];
     renderUploadedPreview();
+    startEmojiRain(document.documentElement.getAttribute('data-theme') || globalTheme);
     alert('Сохранено: ' + uploadedImages.length + ' картинок');
   } catch (e) { alert('Ошибка'); }
 });
