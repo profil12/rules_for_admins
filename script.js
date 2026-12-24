@@ -22,14 +22,14 @@ function playClick() {
 const WORKER_URL = 'https://prgram-auth.pen819840.workers.dev';
 const BOT_USERNAME = 'Vhod_on_site_bot';
 
-// ===== ГЛОБАЛЬНАЯ ТЕМА =====
+// ===== ГЛОБАЛЬНАЯ ТЕМА + ЭМОДЗИ =====
 let globalTheme = 'dark';
 let rainInterval = null;
 let customEmojis = [];
+let uploadedImages = [];
 
 const RAIN_SETS = {
-  dark: [],
-  light: [],
+  dark: [], light: [],
   cyberpunk: ['💜','💗','⚡','🌀','💎'],
   neon: ['💚','💙','💎','✨'],
   newyear: ['❄️','🎄','🎁','⭐','🔔'],
@@ -47,9 +47,9 @@ async function loadGlobalSettings() {
     const settings = data.settings || {};
     globalTheme = settings.global_theme || 'dark';
     customEmojis = settings.custom_emojis ? JSON.parse(settings.custom_emojis) : [];
+    uploadedImages = settings.uploaded_images ? JSON.parse(settings.uploaded_images) : [];
     if (customEmojis.length) RAIN_SETS.custom = customEmojis;
 
-    // ПРИОРИТЕТ: персональная тема → глобальная → dark
     const userTheme = localStorage.getItem('prgram_theme');
     const effectiveTheme = userTheme || globalTheme || 'dark';
 
@@ -59,44 +59,89 @@ async function loadGlobalSettings() {
     if (btn) btn.textContent = effectiveTheme === 'dark' ? '🌙' : '☀️';
 
     startEmojiRain(effectiveTheme);
-  } catch (e) {}
+  } catch (e) { console.error('Settings load error:', e); }
+}
+
+function ensureRainContainer() {
+  let container = document.getElementById('emojiRain');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'emojiRain';
+    document.body.appendChild(container);
+  }
+  return container;
 }
 
 function startEmojiRain(themeName) {
   if (rainInterval) clearInterval(rainInterval);
-  const container = document.getElementById('emojiRain');
-  if (!container) return;
+  const container = ensureRainContainer();
   container.innerHTML = '';
 
   const set = RAIN_SETS[themeName] || [];
-  if (!set.length) return;
+  const images = uploadedImages || [];
+
+  if (!set.length && !images.length) return;
 
   rainInterval = setInterval(() => {
-    const emoji = set[Math.floor(Math.random() * set.length)];
-    const el = document.createElement('div');
-    el.className = 'rain-emoji';
-    el.textContent = emoji;
-    el.style.left = Math.random() * 100 + '%';
-    el.style.animationDuration = (5 + Math.random() * 5) + 's';
-    el.style.fontSize = (1.5 + Math.random() * 1.5) + 'rem';
-    el.style.animationDelay = Math.random() * 2 + 's';
+    const useImage = images.length && Math.random() < 0.5;
+    if (useImage) {
+      const imgSrc = images[Math.floor(Math.random() * images.length)];
+      const el = document.createElement('img');
+      el.className = 'rain-emoji';
+      el.src = imgSrc;
+      el.style.left = Math.random() * 100 + '%';
+      el.style.animationDuration = (5 + Math.random() * 5) + 's';
+      el.style.fontSize = (1.5 + Math.random() * 1.5) + 'rem';
+      el.style.animationDelay = Math.random() * 2 + 's';
+      el.style.width = '40px';
+      el.style.height = '40px';
+      el.style.objectFit = 'contain';
 
-    el.addEventListener('click', (e) => {
-      e.stopPropagation();
-      playClick();
-      createClickEffect(e.clientX, e.clientY, emoji);
-      el.remove();
-    });
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        playClick();
+        createClickEffect(e.clientX, e.clientY, imgSrc, true);
+        el.remove();
+      });
 
-    container.appendChild(el);
-    setTimeout(() => el.remove(), 12000);
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 12000);
+    } else {
+      const emoji = set[Math.floor(Math.random() * set.length)];
+      const el = document.createElement('div');
+      el.className = 'rain-emoji';
+      el.textContent = emoji;
+      el.style.left = Math.random() * 100 + '%';
+      el.style.animationDuration = (5 + Math.random() * 5) + 's';
+      el.style.fontSize = (1.5 + Math.random() * 1.5) + 'rem';
+      el.style.animationDelay = Math.random() * 2 + 's';
+
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        playClick();
+        createClickEffect(e.clientX, e.clientY, emoji, false);
+        el.remove();
+      });
+
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 12000);
+    }
   }, 600);
 }
 
-function createClickEffect(x, y, emoji) {
+function createClickEffect(x, y, content, isImage) {
   const fx = document.createElement('div');
   fx.className = 'click-effect';
-  fx.textContent = emoji;
+  if (isImage) {
+    const img = document.createElement('img');
+    img.src = content;
+    img.style.width = '60px';
+    img.style.height = '60px';
+    img.style.objectFit = 'contain';
+    fx.appendChild(img);
+  } else {
+    fx.textContent = content;
+  }
   fx.style.left = x + 'px';
   fx.style.top = y + 'px';
   document.body.appendChild(fx);
@@ -1023,7 +1068,6 @@ document.getElementById('applyGlobalTheme')?.addEventListener('click', async () 
       body: JSON.stringify({ global_theme: theme })
     });
     globalTheme = theme;
-    // Если у пользователя нет персональной — применить
     const userTheme = localStorage.getItem('prgram_theme');
     if (!userTheme) {
       document.documentElement.setAttribute('data-theme', theme);
@@ -1048,8 +1092,68 @@ document.getElementById('saveCustomEmojis')?.addEventListener('click', async () 
   } catch (e) { alert('Ошибка'); }
 });
 
+// ===== АДМИН: ЗАГРУЗКА КАРТИНОК-ЭМОДЗИ =====
+let pendingImages = [];
+
+document.getElementById('uploadEmojiBtn')?.addEventListener('click', () => {
+  playClick();
+  document.getElementById('emojiFileInput').click();
+});
+
+document.getElementById('addMoreEmojiBtn')?.addEventListener('click', () => {
+  playClick();
+  document.getElementById('emojiFileInput').click();
+});
+
+document.getElementById('emojiFileInput')?.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const base64 = ev.target.result;
+    pendingImages.push(base64);
+    renderUploadedPreview();
+    document.getElementById('addMoreEmojiBtn').style.display = 'inline-block';
+    e.target.value = '';
+  };
+  reader.readAsDataURL(file);
+});
+
+function renderUploadedPreview() {
+  const preview = document.getElementById('uploadedEmojisPreview');
+  if (!preview) return;
+  preview.innerHTML = pendingImages.map((src, i) => `
+    <div style="position:relative; display:inline-block;">
+      <img src="${src}" style="width:60px; height:60px; object-fit:contain; border-radius:8px; border:1px solid var(--border-strong);">
+      <button data-remove-img="${i}" style="position:absolute; top:-6px; right:-6px; width:20px; height:20px; border-radius:50%; background:#fb7185; color:#fff; border:none; cursor:pointer; font-size:0.8rem; line-height:1;">×</button>
+    </div>
+  `).join('');
+  preview.querySelectorAll('[data-remove-img]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = parseInt(btn.dataset.removeImg);
+      pendingImages.splice(idx, 1);
+      renderUploadedPreview();
+    });
+  });
+}
+
+document.getElementById('saveImageEmojis')?.addEventListener('click', async () => {
+  playClick();
+  if (!pendingImages.length) { alert('Загрузите хотя бы одну картинку'); return; }
+  try {
+    await fetch(`${WORKER_URL}/settings`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ uploaded_images: JSON.stringify(pendingImages) })
+    });
+    uploadedImages = [...pendingImages];
+    pendingImages = [];
+    renderUploadedPreview();
+    alert('Сохранено: ' + uploadedImages.length + ' картинок');
+  } catch (e) { alert('Ошибка'); }
+});
+
 // ===== ИНИЦИАЛИЗАЦИЯ =====
-(async () => {
+document.addEventListener('DOMContentLoaded', async () => {
   await loadGlobalSettings();
   await touchUser();
   await renderStaff();
@@ -1058,7 +1162,7 @@ document.getElementById('saveCustomEmojis')?.addEventListener('click', async () 
   renderMyReviews();
   renderMyQuestions();
   updateAdminStats();
-})();
+});
 
 if (localStorage.getItem('prgram_logged_in') === 'true' && getProfileNick() === '@Programvlast') {
   document.getElementById('adminSection').style.display = 'block';
