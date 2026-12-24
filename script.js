@@ -1153,7 +1153,7 @@ document.getElementById('saveImageEmojis')?.addEventListener('click', async () =
 });
 
 // ===== ИНИЦИАЛИЗАЦИЯ =====
-document.addEventListener('DOMContentLoaded', async () => {
+(async () => {
   await loadGlobalSettings();
   await touchUser();
   await renderStaff();
@@ -1162,7 +1162,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   renderMyReviews();
   renderMyQuestions();
   updateAdminStats();
-});
+})();
 
 if (localStorage.getItem('prgram_logged_in') === 'true' && getProfileNick() === '@Programvlast') {
   document.getElementById('adminSection').style.display = 'block';
