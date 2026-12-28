@@ -253,27 +253,60 @@ footer { text-align: center; padding: 40px 20px; color: var(--text-muted); font-
 footer strong { color: var(--accent); }
 
 @media (max-width: 600px) {
-  body { padding: 10px; }
-  .container { padding-top: 60px; }
-  header { padding: 40px 16px 30px; border-radius: 20px; }
-  header h1 { font-size: 1.8rem; }
-  .subtitle { font-size: 0.9rem; letter-spacing: 1.5px; }
-  .section { padding: 20px 16px; margin-top: 20px; }
-  .rank-title { font-size: 1.05rem; }
-  .rank-body li { padding: 8px 0 8px 22px; }
-  .games-grid { grid-template-columns: 1fr; }
-  .game-card { padding: 16px; }
-  .theme-btn { width: 40px; height: 40px; font-size: 1.2rem; }
-  .profile-btn { padding: 8px 14px; font-size: 0.8rem; }
-  .topbar { padding: 10px 12px; }
-  .topbar-title { font-size: 0.9rem; }
-  .staff-grid { grid-template-columns: 1fr; }
-  .leaderboard-item { padding: 10px 12px; }
-  .btn { padding: 10px 20px; font-size: 0.9rem; }
-  .modal { padding: 20px; }
-  .admin-stats { grid-template-columns: 1fr; }
-  .stars { font-size: 1.5rem; }
-  .bugs { font-size: 1.2rem; }
+  body { padding: 8px; }
+  .container { padding-top: 56px; }
+  .topbar { padding: 8px 10px; }
+  .topbar-title { font-size: 0.85rem; }
+  .topbar-right { gap: 6px; }
+  .theme-btn { width: 36px; height: 36px; font-size: 1.1rem; border-radius: 10px; }
+  .profile-btn { padding: 6px 10px; font-size: 0.75rem; border-radius: 10px; }
+  header { padding: 30px 14px 24px; border-radius: 16px; margin-bottom: 16px; }
+  header h1 { font-size: 1.6rem; }
+  .subtitle { font-size: 0.8rem; letter-spacing: 1px; margin-bottom: 10px; }
+  .community-desc { font-size: 0.88rem; line-height: 1.6; }
+  .search-box { padding: 12px 16px; font-size: 0.9rem; margin-bottom: 16px; border-radius: 12px; }
+  .section { padding: 16px 12px; margin-top: 16px; border-radius: 14px; }
+  .section h2 { font-size: 1.25rem; margin-bottom: 14px; }
+  .rank-card { border-radius: 14px; margin-bottom: 10px; }
+  .rank-header { padding: 14px 16px; }
+  .rank-title { font-size: 0.95rem; gap: 8px; }
+  .rank-badge { width: 28px; height: 28px; font-size: 0.75rem; }
+  .rank-body { padding: 0 16px; }
+  .rank-body li { padding: 7px 0 7px 20px; font-size: 0.88rem; }
+  .section-label { font-size: 0.72rem; margin: 12px 0 6px; }
+  .staff-grid { grid-template-columns: 1fr; gap: 10px; }
+  .staff-card { padding: 12px 14px; border-radius: 12px; }
+  .staff-avatar { width: 36px; height: 36px; font-size: 1rem; }
+  .staff-nick { font-size: 0.88rem; }
+  .games-grid { grid-template-columns: 1fr; gap: 12px; }
+  .game-card { padding: 14px; border-radius: 12px; }
+  .game-card h3 { font-size: 1rem; }
+  .game-card p { font-size: 0.82rem; }
+  .game-result { font-size: 0.88rem; padding: 8px; }
+  .leaderboard-item { padding: 10px 12px; gap: 8px; border-radius: 10px; }
+  .lb-rank { font-size: 0.95rem; min-width: 28px; }
+  .lb-nick { font-size: 0.88rem; }
+  .lb-coins { font-size: 0.88rem; }
+  .review-item, .question-item { padding: 12px 14px; border-radius: 12px; margin-bottom: 10px; }
+  .review-nick { font-size: 0.88rem; }
+  .review-text { font-size: 0.88rem; }
+  .btn { padding: 10px 18px; font-size: 0.88rem; border-radius: 9px; }
+  .btn.small { padding: 7px 12px; font-size: 0.78rem; }
+  .form-input, .form-textarea { padding: 10px 12px; font-size: 0.88rem; border-radius: 9px; }
+  .form-group label { font-size: 0.82rem; }
+  .stars { font-size: 1.4rem; }
+  .bugs { font-size: 1.1rem; }
+  .modal { padding: 18px; border-radius: 16px; }
+  .modal h3 { font-size: 1.05rem; }
+  .admin-stats { grid-template-columns: 1fr; gap: 10px; }
+  .stat-card { padding: 16px; border-radius: 12px; }
+  .stat-value { font-size: 1.8rem; }
+  .stat-label { font-size: 0.75rem; }
+  .comment-form { padding: 8px; }
+  .comment-form input { padding: 7px 10px; font-size: 0.85rem; }
+  .drawer { width: 250px; }
+  .drawer a { padding: 10px 18px; font-size: 0.88rem; }
+  .drawer-head { padding: 0 18px 16px; font-size: 1rem; }
 }
 
 @supports not (backdrop-filter: blur(10px)) {
