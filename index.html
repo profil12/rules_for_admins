@@ -9,9 +9,7 @@
 <body>
 
 <div class="topbar">
-  <button class="burger" id="burgerBtn" aria-label="Меню">
-    <span></span><span></span><span></span>
-  </button>
+  <button class="burger" id="burgerBtn" aria-label="Меню"><span></span><span></span><span></span></button>
   <div class="topbar-title">Ꮲr grᴀʍ чᴇᴋи ツ</div>
   <div class="topbar-right">
     <button class="theme-btn" id="themeBtn" title="Сменить тему">🌙</button>
@@ -28,6 +26,9 @@
   <a href="#rules">🗓 Правила чата</a>
   <a href="#punish">⚖️ Наказания</a>
   <a href="#staff">👥 Состав</a>
+  <div class="drawer-sep"></div>
+  <a href="#games">🎮 Мини-игры</a>
+  <a href="#leaderboard">🏆 Лидеры</a>
   <div class="drawer-sep"></div>
   <a href="#reviews">💬 Отзывы</a>
   <a href="#myReviews">📝 Мои отзывы</a>
@@ -204,6 +205,74 @@
     <div class="staff-cta">Хочешь попасть сюда? Начни с получения хелперки — и ты уже в списке админов! 🚀</div>
   </div>
 
+  <div class="section games" id="games">
+    <h2>🎮 Мини-игры</h2>
+    <div class="games-grid">
+      <div class="game-card">
+        <h3>🔢 Угадай число</h3>
+        <p>Компьютер загадал число 1–100. Угадай за 7 попыток!</p>
+        <div class="game-area">
+          <input type="number" class="form-input" id="guessInput" placeholder="Число 1-100" min="1" max="100">
+          <div class="rps-buttons">
+            <button class="btn small" id="guessBtn">Угадать</button>
+            <button class="btn ghost small" id="guessReset">Заново</button>
+          </div>
+          <div class="game-result" id="guessResult"></div>
+        </div>
+      </div>
+      <div class="game-card">
+        <h3>✊✋✌️ Камень-ножницы-бумага</h3>
+        <p>Победи компьютер и получи +3 🪙</p>
+        <div class="game-area">
+          <div class="rps-buttons">
+            <button class="btn small" data-rps="rock">✊ Камень</button>
+            <button class="btn small" data-rps="paper">✋ Бумага</button>
+            <button class="btn small" data-rps="scissors">✌️ Ножницы</button>
+          </div>
+          <div class="game-result" id="rpsResult"></div>
+        </div>
+      </div>
+      <div class="game-card">
+        <h3>🎲 Кости</h3>
+        <p>Ставка на сумму > 7. Выигрыш x2</p>
+        <div class="game-area">
+          <input type="number" class="form-input" id="diceBet" placeholder="Ставка (монет)" min="1">
+          <button class="btn small" id="diceBtn">🎲 Бросить</button>
+          <div class="game-result" id="diceResult"></div>
+        </div>
+      </div>
+      <div class="game-card">
+        <h3>🎡 Рулетка</h3>
+        <p>Красное/чёрное (x2) или число (x10)</p>
+        <div class="game-area">
+          <input type="number" class="form-input" id="rouletteBet" placeholder="Ставка" min="1">
+          <select class="form-input" id="rouletteChoice">
+            <option value="red">🔴 Красное (x2)</option>
+            <option value="black">⚫ Чёрное (x2)</option>
+            <option value="number">🔢 Число (x10)</option>
+          </select>
+          <input type="number" class="form-input" id="rouletteNumber" placeholder="Число 0-36" min="0" max="36" style="display:none;">
+          <button class="btn small" id="rouletteBtn">🎡 Крутить</button>
+          <div class="game-result" id="rouletteResult"></div>
+        </div>
+      </div>
+      <div class="game-card">
+        <h3>🃏 Блэкджек (21)</h3>
+        <p>Набери больше очков, чем дилер, не превысив 21</p>
+        <div class="game-area">
+          <input type="number" class="form-input" id="bjBet" placeholder="Ставка" min="1">
+          <button class="btn small" id="bjBtn">🃏 Играть</button>
+          <div class="game-result" id="bjResult"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section leaderboard" id="leaderboard">
+    <h2>🏆 Таблица лидеров</h2>
+    <div id="leaderboardList" class="leaderboard-list"></div>
+  </div>
+
   <div class="section reviews" id="reviews">
     <h2>💬 Отзывы и предложения</h2>
     <div class="form-group">
@@ -217,11 +286,11 @@
     </div>
     <div class="form-group">
       <label>Ваш отзыв</label>
-      <textarea class="form-textarea" id="reviewText" placeholder="Напишите ваш отзыв о сайте и сообществе..."></textarea>
+      <textarea class="form-textarea" id="reviewText" placeholder="Напишите ваш отзыв..."></textarea>
     </div>
     <div class="form-actions">
       <button class="btn" id="reviewSubmit">Отправить отзыв</button>
-      <button class="btn ghost" id="refreshBtn" title="Обновить отзывы и вопросы">🔄 Обновить</button>
+      <button class="btn ghost" id="refreshBtn">🔄 Обновить</button>
     </div>
     <div class="review-list" id="reviewList"></div>
     <p class="hint" style="margin-top:16px; text-align:center;">Оставьте нам свой отзыв о сайте так и о сообществе в целом. Он нам помогает делать нас лучше.</p>
@@ -245,11 +314,11 @@
     </div>
     <div class="form-group">
       <label>Ваш вопрос или предложение</label>
-      <textarea class="form-textarea" id="questionText" placeholder="Задайте ваш вопрос или напишите ваше предложение..."></textarea>
+      <textarea class="form-textarea" id="questionText" placeholder="Задайте ваш вопрос..."></textarea>
     </div>
     <div class="form-actions">
       <button class="btn" id="questionSubmit">Отправить вопрос</button>
-      <button class="btn ghost" id="refreshQuestionsBtn" title="Обновить вопросы">🔄 Обновить</button>
+      <button class="btn ghost" id="refreshQuestionsBtn">🔄 Обновить</button>
     </div>
     <div class="question-list" id="questionList"></div>
     <p class="hint" style="margin-top:16px; text-align:center;">Задайте ваш вопрос или напишите ваше предложение. Мы постараемся его рассмотреть в ближайшее время.</p>
@@ -271,7 +340,6 @@
     <div style="background:var(--surface-solid); border-radius:14px; padding:16px; margin-top:12px; height:320px; position:relative;">
       <canvas id="statsChart"></canvas>
     </div>
-
     <h3 style="margin-top:24px; color:#a78bfa;">🎨 Глобальная тема</h3>
     <div class="form-group" style="margin-top:12px;">
       <label>Выберите тему для всех пользователей</label>
@@ -287,21 +355,18 @@
         <option value="ice">💎 Ледяная</option>
         <option value="tropic">🌴 Тропическая</option>
       </select>
-      <div class="hint">Применится ко всем при следующем обновлении</div>
     </div>
     <button class="btn small" id="applyGlobalTheme">Применить тему</button>
 
     <h3 style="margin-top:24px; color:#a78bfa;">✨ Свои падающие эмодзи</h3>
     <div class="form-group" style="margin-top:12px;">
-      <label>Введите эмодзи через запятую (или загрузите картинки)</label>
+      <label>Эмодзи через запятую</label>
       <input class="form-input" id="customEmojisInput" placeholder="🌟,❤️,🔥,💎">
-      <div class="hint">Будут падать на сайте для всех (тема «custom»)</div>
     </div>
     <button class="btn small" id="saveCustomEmojis">Сохранить эмодзи</button>
 
     <h3 style="margin-top:24px; color:#a78bfa;">🖼️ Свои эмодзи-картинки</h3>
     <div class="form-group" style="margin-top:12px;">
-      <label>Загрузите картинку — она будет падать как эмодзи</label>
       <input type="file" id="emojiFileInput" accept="image/*" style="display:none;">
       <button class="btn small" id="uploadEmojiBtn">📤 Загрузить картинку</button>
       <button class="btn small" id="addMoreEmojiBtn" style="display:none;">➕ Добавить ещё</button>
@@ -318,8 +383,11 @@
     <h3>👤 Мой профиль</h3>
     <div class="form-group">
       <label>Ваш ник / юзернейм</label>
-      <input class="form-input" id="profileNickInput" placeholder="@Noallay" readonly>
-      <div class="hint">Ник фиксируется при входе через Telegram</div>
+      <input class="form-input" id="profileNickInput" readonly>
+    </div>
+    <div class="form-group">
+      <label>🪙 Монеты</label>
+      <div id="profileCoins" style="font-size:1.5rem; font-weight:700; color:#fbbf24;">0</div>
     </div>
     <div class="form-group" id="statusEmojiGroup" style="display:none;">
       <label>Эмодзи статуса</label>
@@ -333,7 +401,6 @@
         <option value="🌙">🌙 Луна</option>
         <option value="☀️">☀️ Солнце</option>
       </select>
-      <div class="hint">Только для администраторов</div>
     </div>
     <div class="form-group" id="customStatusGroup" style="display:none;">
       <label>Кастомный статус (как в Discord)</label>
@@ -351,14 +418,12 @@
         <option value="💻 Пишу код">💻 Пишу код</option>
         <option value="🔥 В ударе">🔥 В ударе</option>
       </select>
-      <div class="hint">Отображается глобально у других пользователей (от St.Moder)</div>
     </div>
     <div class="form-group" id="rainGroup">
       <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-weight:600;">
         <input type="checkbox" id="rainToggle" checked style="width:18px; height:18px; accent-color:#6c8cff; cursor:pointer;">
         <span>🎆 Персональное отключение падающих эмодзи</span>
       </label>
-      <div class="hint">Если выключить — дождь эмодзи будет скрыт только у вас</div>
     </div>
     <div class="modal-actions">
       <button class="btn ghost small" id="profileCancel">Отмена</button>
@@ -370,7 +435,7 @@
 <div class="modal-overlay" id="loginModal">
   <div class="modal">
     <h3>🔐 Вход через Telegram</h3>
-    <p>Нажми «Войти» — откроется бот, подтверди вход, вернись на сайт.</p>
+    <p>Нажми «Войти» — откроется бот, подтверди вход.</p>
     <div class="modal-actions">
       <button class="btn ghost small" id="loginCancel">Отмена</button>
       <button class="btn small" id="loginSubmit">Войти через Telegram</button>
@@ -394,7 +459,6 @@
 </div>
 
 <canvas id="confettiCanvas"></canvas>
-
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script src="script.js"></script>
 </body>
