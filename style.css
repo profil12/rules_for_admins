@@ -253,8 +253,31 @@ footer { text-align: center; padding: 40px 20px; color: var(--text-muted); font-
 footer strong { color: var(--accent); }
 
 @media (max-width: 600px) {
+  body { padding: 10px; }
+  .container { padding-top: 60px; }
+  header { padding: 40px 16px 30px; border-radius: 20px; }
   header h1 { font-size: 1.8rem; }
+  .subtitle { font-size: 0.9rem; letter-spacing: 1.5px; }
+  .section { padding: 20px 16px; margin-top: 20px; }
   .rank-title { font-size: 1.05rem; }
+  .rank-body li { padding: 8px 0 8px 22px; }
+  .games-grid { grid-template-columns: 1fr; }
+  .game-card { padding: 16px; }
+  .theme-btn { width: 40px; height: 40px; font-size: 1.2rem; }
+  .profile-btn { padding: 8px 14px; font-size: 0.8rem; }
+  .topbar { padding: 10px 12px; }
+  .topbar-title { font-size: 0.9rem; }
   .staff-grid { grid-template-columns: 1fr; }
-  .theme-btn { width: 38px; height: 38px; font-size: 1.1rem; }
+  .leaderboard-item { padding: 10px 12px; }
+  .btn { padding: 10px 20px; font-size: 0.9rem; }
+  .modal { padding: 20px; }
+  .admin-stats { grid-template-columns: 1fr; }
+  .stars { font-size: 1.5rem; }
+  .bugs { font-size: 1.2rem; }
+}
+
+@supports not (backdrop-filter: blur(10px)) {
+  .topbar, .section, .rank-card, .staff-card, .game-card {
+    background: var(--surface-solid);
+  }
 }
