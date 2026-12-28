@@ -222,8 +222,12 @@
       </div>
       <div class="game-card">
         <h3>✊✋✌️ Камень-ножницы-бумага</h3>
-        <p>Победи компьютер и получи +3 🪙</p>
+        <p>Нажми «Играть» и выбери за 4 секунды. Победи — +3 🪙</p>
         <div class="game-area">
+          <div class="rps-timer" id="rpsTimer"></div>
+          <div class="rps-buttons">
+            <button class="btn small" id="rpsStartBtn">🎮 Играть</button>
+          </div>
           <div class="rps-buttons">
             <button class="btn small" data-rps="rock">✊ Камень</button>
             <button class="btn small" data-rps="paper">✋ Бумага</button>
@@ -257,16 +261,19 @@
         </div>
       </div>
       <div class="game-card">
-        <h3>🃏 Блэкджек (21)</h3>
-        <p>Набери больше очков, чем дилер, не превысив 21</p>
-        <div class="game-area">
-          <input type="number" class="form-input" id="bjBet" placeholder="Ставка" min="1">
-          <button class="btn small" id="bjBtn">🃏 Играть</button>
-          <div class="game-result" id="bjResult"></div>
+          <h3>🃏 Блэкджек (21)</h3>
+          <p>блэкджек: раздача, хит, стейнд, дилер добирает до 17</p>
+            <div class="game-area">
+              <input type="number" class="form-input" id="bjBet" placeholder="Ставка" min="1">
+              <div class="bj-table" id="bjTable">
+                <div style="color:#d0ffe0; text-align:center; padding:20px;">Нажми «Начать игру»</div>
+              </div>
+              <div class="bj-actions" id="bjActions">
+                <button class="btn small" id="bjBtn">🃏 Начать игру</button>
+              </div>
+              <div class="game-result" id="bjResult"></div>
+          </div>
         </div>
-      </div>
-    </div>
-  </div>
 
   <div class="section leaderboard" id="leaderboard">
     <h2>🏆 Таблица лидеров</h2>
