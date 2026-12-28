@@ -53,6 +53,22 @@ body {
 }
 .container { max-width: 1200px; margin: 0 auto; padding-top: 70px; }
 
+body, h1, h2, h3, h4, p, span, div, a, li, label, button {
+  text-shadow: 0 0 8px var(--accent), 0 0 16px var(--accent);
+}
+h1, h2, h3 {
+  text-shadow: 0 0 12px var(--accent), 0 0 24px var(--accent), 0 0 40px var(--accent);
+}
+.status-tag, .online-text, .custom-status {
+  text-shadow: 0 0 6px currentColor, 0 0 12px currentColor;
+}
+button, .btn {
+  text-shadow: 0 0 6px rgba(255,255,255,0.5);
+}
+input, textarea, select {
+  text-shadow: none;
+}
+
 .topbar {
   position: fixed; top: 0; left: 0; right: 0; z-index: 1500;
   display: flex; align-items: center; justify-content: space-between;
@@ -173,13 +189,50 @@ header h1 { font-size: 3.2rem; background: linear-gradient(90deg, #6c8cff, #a78b
 .btn.ghost { background: transparent; border: 1px solid var(--border-strong); color: var(--text-dim); box-shadow: none; }
 .btn.comments-btn { background: rgba(108,140,255,0.12); border: 1px solid var(--border-strong); color: var(--accent2); margin-top: 10px; }
 
+/* ===== УЛУЧШЕННЫЕ МИНИ-ИГРЫ ===== */
 .games-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-.game-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
-.game-card h3 { color: var(--accent2); margin-bottom: 8px; font-size: 1.1rem; }
-.game-card p { color: var(--text-dim); font-size: 0.9rem; margin-bottom: 12px; }
+.game-card {
+  position: relative; overflow: hidden;
+  background: linear-gradient(180deg, var(--surface), var(--surface-solid));
+  border: 1px solid var(--border-strong);
+  border-radius: 16px; padding: 20px;
+  box-shadow: 0 0 30px rgba(108,140,255,0.1), inset 0 1px 0 rgba(255,255,255,0.05);
+  transition: transform 0.3s, box-shadow 0.3s;
+}
+.game-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 0 50px var(--accent), inset 0 1px 0 rgba(255,255,255,0.1);
+}
+.game-card::before {
+  content: ''; position: absolute; top: -50%; left: -50%;
+  width: 200%; height: 200%;
+  background: conic-gradient(from 0deg, transparent, var(--accent), transparent, var(--accent2), transparent);
+  opacity: 0.05; animation: rotate 12s linear infinite; pointer-events: none;
+}
+@keyframes rotate { to { transform: rotate(360deg); } }
+.game-card h3 {
+  font-size: 1.2rem; margin-bottom: 6px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3));
+  background-size: 200% 100%;
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  animation: shimmer 3s ease-in-out infinite;
+}
+.game-card p { color: var(--text-dim); font-size: 0.88rem; margin-bottom: 14px; }
 .game-area { display: flex; flex-direction: column; gap: 10px; }
 .rps-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
-.game-result { margin-top: 10px; padding: 10px; background: var(--surface-solid); border-radius: 8px; border: 1px solid var(--border); font-weight: 600; min-height: 40px; }
+.rps-buttons .btn { flex: 1; min-width: 90px; text-align: center; }
+.game-result {
+  margin-top: 12px; padding: 12px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  font-weight: 700;
+  min-height: 44px;
+  text-shadow: 0 0 10px var(--accent);
+  animation: resultPop 0.3s ease;
+}
+@keyframes resultPop { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.game-area .form-input { text-align: center; font-weight: 600; letter-spacing: 1px; }
 
 .leaderboard-list { display: flex; flex-direction: column; gap: 8px; }
 .leaderboard-item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
