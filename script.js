@@ -50,7 +50,7 @@ async function loadGlobalSettings() {
     uploadedImages = settings.uploaded_images ? JSON.parse(settings.uploaded_images) : [];
     if (customEmojis.length) RAIN_SETS.custom = customEmojis;
 
-    // Логика: userTheme === 'light' → светлая. Иначе → глобальная (если не dark/light) → dark
+    // Логика: userTheme === 'light' → светлая. Иначе → глобальная (если праздничная) → dark
     const userTheme = localStorage.getItem('prgram_theme');
     let effectiveTheme;
     if (userTheme === 'light') {
@@ -91,8 +91,7 @@ function startEmojiRain(themeName) {
   const container = ensureRainContainer();
   container.innerHTML = '';
 
-  const rainDisabled = localStorage.getItem('prgram_rain_disabled') === 'true';
-  if (rainDisabled) return;
+  if (localStorage.getItem('prgram_rain_disabled') === 'true') return;
 
   const themeSet = RAIN_SETS[themeName] || [];
   const customSet = customEmojis || [];
@@ -294,21 +293,9 @@ function applyUserTheme(theme) {
 
   document.documentElement.setAttribute('data-theme', effective);
   const btn = document.getElementById('themeBtn');
-  if (btn) btn.textContent = theme === 'dark' ? '🌙' : '☀️';
+  if (btn) btn.textContent = effective === 'dark' ? '🌙' : '☀️';
   startEmojiRain(effective);
 }
-
-document.addEventListener('DOMContentLoaded', () => {
-  const btn = document.getElementById('themeBtn');
-  if (btn) {
-    btn.addEventListener('click', () => {
-      playClick();
-      const current = localStorage.getItem('prgram_theme') || 'dark';
-      const next = current === 'dark' ? 'light' : 'dark';
-      applyUserTheme(next);
-    });
-  }
-});
 
 // ===== БУРГЕР =====
 const burgerBtn = document.getElementById('burgerBtn');
@@ -1207,6 +1194,33 @@ document.getElementById('saveImageEmojis')?.addEventListener('click', async () =
   renderMyReviews();
   renderMyQuestions();
   updateAdminStats();
+
+  // Обработчики, которым нужен DOM
+  const themeBtn = document.getElementById('themeBtn');
+  if (themeBtn) {
+    themeBtn.addEventListener('click', () => {
+      playClick();
+      const current = localStorage.getItem('prgram_theme') || 'dark';
+      const next = current === 'dark' ? 'light' : 'dark';
+      applyUserTheme(next);
+    });
+  }
+
+  // Чекбокс дождя — моментальное применение
+  const rainToggle = document.getElementById('rainToggle');
+  if (rainToggle) {
+    rainToggle.addEventListener('change', (e) => {
+      const disabled = !e.target.checked;
+      localStorage.setItem('prgram_rain_disabled', disabled ? 'true' : 'false');
+      if (disabled) {
+        if (rainInterval) clearInterval(rainInterval);
+        const c = ensureRainContainer();
+        c.innerHTML = '';
+      } else {
+        startEmojiRain(document.documentElement.getAttribute('data-theme') || globalTheme);
+      }
+    });
+  }
 })();
 
 if (localStorage.getItem('prgram_logged_in') === 'true' && getProfileNick() === '@Programvlast') {
