@@ -50,29 +50,17 @@ async function loadGlobalSettings() {
     uploadedImages = settings.uploaded_images ? JSON.parse(settings.uploaded_images) : [];
     if (customEmojis.length) RAIN_SETS.custom = customEmojis;
 
-    // Логика: userTheme === 'light' → светлая. Иначе → глобальная (если праздничная) → dark
     const userTheme = localStorage.getItem('prgram_theme');
     let effectiveTheme;
-    if (userTheme === 'light') {
-      effectiveTheme = 'light';
-    } else if (globalTheme && globalTheme !== 'dark' && globalTheme !== 'light') {
-      effectiveTheme = globalTheme;
-    } else {
-      effectiveTheme = userTheme || 'dark';
-    }
+    if (userTheme === 'light') effectiveTheme = 'light';
+    else if (globalTheme && globalTheme !== 'dark' && globalTheme !== 'light') effectiveTheme = globalTheme;
+    else effectiveTheme = userTheme || 'dark';
 
     document.documentElement.setAttribute('data-theme', effectiveTheme);
-
     const btn = document.getElementById('themeBtn');
     if (btn) btn.textContent = effectiveTheme === 'dark' ? '🌙' : '☀️';
 
-    const rainDisabled = localStorage.getItem('prgram_rain_disabled') === 'true';
-    if (!rainDisabled) startEmojiRain(effectiveTheme);
-    else {
-      if (rainInterval) clearInterval(rainInterval);
-      const c = ensureRainContainer();
-      c.innerHTML = '';
-    }
+    if (localStorage.getItem('prgram_rain_disabled') !== 'true') startEmojiRain(effectiveTheme);
   } catch (e) { console.error('Settings load error:', e); }
 }
 
@@ -90,13 +78,11 @@ function startEmojiRain(themeName) {
   if (rainInterval) clearInterval(rainInterval);
   const container = ensureRainContainer();
   container.innerHTML = '';
-
   if (localStorage.getItem('prgram_rain_disabled') === 'true') return;
 
   const themeSet = RAIN_SETS[themeName] || [];
   const customSet = customEmojis || [];
   const images = uploadedImages || [];
-
   const combined = [...new Set([...themeSet, ...customSet])];
   if (!combined.length && !images.length) return;
 
@@ -112,15 +98,7 @@ function startEmojiRain(themeName) {
       el.style.width = '40px';
       el.style.height = '40px';
       el.style.objectFit = 'contain';
-      el.style.animationDelay = Math.random() * 2 + 's';
-
-      el.addEventListener('click', (e) => {
-        e.stopPropagation();
-        playClick();
-        createClickEffect(e.clientX, e.clientY, imgSrc, true);
-        el.remove();
-      });
-
+      el.addEventListener('click', (e) => { e.stopPropagation(); playClick(); createClickEffect(e.clientX, e.clientY, imgSrc, true); el.remove(); });
       container.appendChild(el);
       setTimeout(() => el.remove(), 12000);
     } else {
@@ -132,15 +110,7 @@ function startEmojiRain(themeName) {
       el.style.left = Math.random() * 100 + '%';
       el.style.animationDuration = (5 + Math.random() * 5) + 's';
       el.style.fontSize = (1.5 + Math.random() * 1.5) + 'rem';
-      el.style.animationDelay = Math.random() * 2 + 's';
-
-      el.addEventListener('click', (e) => {
-        e.stopPropagation();
-        playClick();
-        createClickEffect(e.clientX, e.clientY, emoji, false);
-        el.remove();
-      });
-
+      el.addEventListener('click', (e) => { e.stopPropagation(); playClick(); createClickEffect(e.clientX, e.clientY, emoji, false); el.remove(); });
       container.appendChild(el);
       setTimeout(() => el.remove(), 12000);
     }
@@ -154,9 +124,7 @@ function createClickEffect(x, y, content, isImage) {
     const img = document.createElement('img');
     img.src = content;
     fx.appendChild(img);
-  } else {
-    fx.textContent = content;
-  }
+  } else fx.textContent = content;
   fx.style.left = x + 'px';
   fx.style.top = y + 'px';
   document.body.appendChild(fx);
@@ -166,25 +134,16 @@ function createClickEffect(x, y, content, isImage) {
 // ===== ХРАНИЛИЩЕ =====
 function getStore(key) { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { return []; } }
 function setStore(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
-function escapeHtml(str) {
-  return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
-}
+function escapeHtml(str) { return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s])); }
 
 // ===== ID ПОЛЬЗОВАТЕЛЯ =====
 let userId = localStorage.getItem('prgram_user_id');
-if (!userId) {
-  userId = 'u_' + Math.random().toString(36).slice(2, 10);
-  localStorage.setItem('prgram_user_id', userId);
-}
+if (!userId) { userId = 'u_' + Math.random().toString(36).slice(2, 10); localStorage.setItem('prgram_user_id', userId); }
 
 // ===== ПРОФИЛЬ =====
 function getProfileNick() { return localStorage.getItem('prgram_nick') || ''; }
 function setProfileNick(n) { localStorage.setItem('prgram_nick', n); }
-function updateProfileDisplay() {
-  const n = getProfileNick();
-  const el = document.getElementById('profileNickDisplay');
-  if (el) el.textContent = n ? '(' + n + ')' : '';
-}
+function updateProfileDisplay() { const n = getProfileNick(); const el = document.getElementById('profileNickDisplay'); if (el) el.textContent = n ? '(' + n + ')' : ''; }
 updateProfileDisplay();
 
 // ===== СПИСОК АДМИНОВ =====
@@ -198,217 +157,85 @@ const ADMIN_LIST = {
   '@JohnDaveyHarrs': { role: 'St.Admin', emoji: '🛡️', roleClass: 'st-admin', rank: 8 },
 };
 const STAFF_ORDER = ['@Programvlast','@Jester528','@snake_499','@kitiketeti','@Zhngdnsk','@phoenixxpo','@JohnDaveyHarrs'];
+function getAdminInfo(nick) { if (!nick) return null; const key = nick.startsWith('@') ? nick : '@' + nick; return ADMIN_LIST[key] || null; }
 
-function getAdminInfo(nick) {
-  if (!nick) return null;
-  const key = nick.startsWith('@') ? nick : '@' + nick;
-  return ADMIN_LIST[key] || null;
-}
-
-// ===== ГЛОБАЛЬНЫЙ СТАТУС ЭМОДЗИ =====
-function getStatusEmoji(nick, remoteEmoji) {
-  if (remoteEmoji) return remoteEmoji;
-  const saved = localStorage.getItem('prgram_emoji_' + nick);
-  if (saved) return saved;
-  const info = getAdminInfo(nick);
-  return info ? info.emoji : '';
-}
+// ===== СТАТУС ЭМОДЗИ =====
+function getStatusEmoji(nick, remoteEmoji) { if (remoteEmoji) return remoteEmoji; const saved = localStorage.getItem('prgram_emoji_' + nick); if (saved) return saved; const info = getAdminInfo(nick); return info ? info.emoji : ''; }
 function setStatusEmoji(nick, emoji) { localStorage.setItem('prgram_emoji_' + nick, emoji); }
-
-// ===== НИК С СТАТУСОМ + ОНЛАЙН + КАСТОМ =====
 function nickWithStatus(nick, remoteEmoji, online, customStatus) {
   const info = getAdminInfo(nick);
   const emoji = getStatusEmoji(nick, remoteEmoji);
-
-  let roleHtml = info
-    ? `<span class="status-tag ${info.roleClass}">${info.role}</span>`
-    : `<span class="status-tag user">Участник</span>`;
-
+  let roleHtml = info ? `<span class="status-tag ${info.roleClass}">${info.role}</span>` : `<span class="status-tag user">Участник</span>`;
   let onlineHtml = '';
-  if (online !== undefined) {
-    onlineHtml = online
-      ? `<span class="online-dot online"></span><span class="online-text online">В сети</span>`
-      : `<span class="online-dot offline"></span><span class="online-text offline">Оффлайн</span>`;
-  }
-
+  if (online !== undefined) onlineHtml = online ? `<span class="online-dot online"></span><span class="online-text online">В сети</span>` : `<span class="online-dot offline"></span><span class="online-text offline">Оффлайн</span>`;
   let customHtml = customStatus ? `<div class="custom-status">${escapeHtml(customStatus)}</div>` : '';
-
   return `${emoji || '👤'} ${escapeHtml(nick || 'Гость')} ${roleHtml}${onlineHtml}${customHtml}`;
 }
 
-// ===== СПИСОК СОСТАВА С ОНЛАЙНОМ =====
+// ===== СОСТАВ =====
 async function renderStaff() {
-  const grid = document.querySelector('.staff-grid');
-  if (!grid) return;
-
+  const grid = document.querySelector('.staff-grid'); if (!grid) return;
   let usersMap = {};
-  try {
-    const res = await fetch(`${WORKER_URL}/users?t=${Date.now()}`, { cache: 'no-store' });
-    const data = await res.json();
-    (data.users || []).forEach(u => { usersMap[u.username] = u; });
-  } catch (e) {
-    console.error('Failed to load users:', e);
-  }
-
+  try { const res = await fetch(`${WORKER_URL}/users?t=${Date.now()}`, { cache: 'no-store' }); const data = await res.json(); (data.users || []).forEach(u => { usersMap[u.username] = u; }); } catch (e) {}
   grid.innerHTML = STAFF_ORDER.map(nick => {
-    const info = getAdminInfo(nick);
-    if (!info) return '';
-    const uname = nick.replace('@', '');
-    const user = usersMap[uname];
-
+    const info = getAdminInfo(nick); if (!info) return '';
+    const uname = nick.replace('@', ''); const user = usersMap[uname];
     const emoji = (user && user.status_emoji) || localStorage.getItem('prgram_emoji_' + nick) || info.emoji;
-    const online = user?.online || false;
-    const custom = user?.custom_status || '';
-
-    const onlineHtml = online
-      ? `<div class="staff-online"><span class="online-dot online"></span><span class="online-text online">В сети</span></div>`
-      : `<div class="staff-online"><span class="online-dot offline"></span><span class="online-text offline">Оффлайн</span></div>`;
-
-    return `
-      <div class="staff-card">
-        <div class="staff-avatar">${emoji}</div>
-        <div class="staff-info">
-          <div class="staff-nick">${escapeHtml(nick)}</div>
-          <div class="staff-role ${info.roleClass}">${info.role}</div>
-          ${onlineHtml}
-          ${custom ? `<div class="custom-status">${escapeHtml(custom)}</div>` : ''}
-        </div>
-      </div>
-    `;
+    const online = user?.online || false; const custom = user?.custom_status || '';
+    const onlineHtml = online ? `<div class="staff-online"><span class="online-dot online"></span><span class="online-text online">В сети</span></div>` : `<div class="staff-online"><span class="online-dot offline"></span><span class="online-text offline">Оффлайн</span></div>`;
+    return `<div class="staff-card"><div class="staff-avatar">${emoji}</div><div class="staff-info"><div class="staff-nick">${escapeHtml(nick)}</div><div class="staff-role ${info.roleClass}">${info.role}</div>${onlineHtml}${custom ? `<div class="custom-status">${escapeHtml(custom)}</div>` : ''}</div></div>`;
   }).join('');
 }
 
-// ===== ТЕМА ПОЛЬЗОВАТЕЛЯ =====
+// ===== ТЕМА =====
 function applyUserTheme(theme) {
   localStorage.setItem('prgram_theme', theme);
-
   let effective;
-  if (theme === 'light') {
-    effective = 'light';
-  } else if (globalTheme && globalTheme !== 'dark' && globalTheme !== 'light') {
-    effective = globalTheme;
-  } else {
-    effective = 'dark';
-  }
-
+  if (theme === 'light') effective = 'light';
+  else if (globalTheme && globalTheme !== 'dark' && globalTheme !== 'light') effective = globalTheme;
+  else effective = 'dark';
   document.documentElement.setAttribute('data-theme', effective);
-  const btn = document.getElementById('themeBtn');
-  if (btn) btn.textContent = effective === 'dark' ? '🌙' : '☀️';
+  const btn = document.getElementById('themeBtn'); if (btn) btn.textContent = effective === 'dark' ? '🌙' : '☀️';
   startEmojiRain(effective);
 }
 
 // ===== БУРГЕР =====
-const burgerBtn = document.getElementById('burgerBtn');
-const drawer = document.getElementById('drawer');
-const drawerOverlay = document.getElementById('drawerOverlay');
-burgerBtn?.addEventListener('click', () => {
-  playClick();
-  burgerBtn.classList.toggle('open');
-  drawer.classList.toggle('open');
-  drawerOverlay.classList.toggle('show');
-});
-drawerOverlay?.addEventListener('click', () => {
-  burgerBtn.classList.remove('open');
-  drawer.classList.remove('open');
-  drawerOverlay.classList.remove('show');
-});
-drawer?.querySelectorAll('a').forEach(a => {
-  a.addEventListener('click', () => {
-    burgerBtn.classList.remove('open');
-    drawer.classList.remove('open');
-    drawerOverlay.classList.remove('show');
-  });
-});
+const burgerBtn = document.getElementById('burgerBtn'); const drawer = document.getElementById('drawer'); const drawerOverlay = document.getElementById('drawerOverlay');
+burgerBtn?.addEventListener('click', () => { playClick(); burgerBtn.classList.toggle('open'); drawer.classList.toggle('open'); drawerOverlay.classList.toggle('show'); });
+drawerOverlay?.addEventListener('click', () => { burgerBtn.classList.remove('open'); drawer.classList.remove('open'); drawerOverlay.classList.remove('show'); });
+drawer?.querySelectorAll('a').forEach(a => a.addEventListener('click', () => { burgerBtn.classList.remove('open'); drawer.classList.remove('open'); drawerOverlay.classList.remove('show'); }));
 
-// ===== МОДАЛКА ПРОФИЛЯ =====
+// ===== ПРОФИЛЬ =====
 const profileModal = document.getElementById('profileModal');
 document.getElementById('profileBtn')?.addEventListener('click', async () => {
   playClick();
-  if (localStorage.getItem('prgram_logged_in') !== 'true') {
-    document.getElementById('loginModal').classList.add('show');
-    return;
-  }
-  const nick = getProfileNick();
-  document.getElementById('profileNickInput').value = nick;
-  const info = getAdminInfo(nick);
-  const group = document.getElementById('statusEmojiGroup');
-  const customGroup = document.getElementById('customStatusGroup');
-  const rainToggle = document.getElementById('rainToggle');
-
-  if (rainToggle) {
-    rainToggle.checked = localStorage.getItem('prgram_rain_disabled') !== 'true';
-  }
-
+  if (localStorage.getItem('prgram_logged_in') !== 'true') { document.getElementById('loginModal').classList.add('show'); return; }
+  const nick = getProfileNick(); document.getElementById('profileNickInput').value = nick;
+  const info = getAdminInfo(nick); const group = document.getElementById('statusEmojiGroup'); const customGroup = document.getElementById('customStatusGroup');
+  const rainToggle = document.getElementById('rainToggle'); if (rainToggle) rainToggle.checked = localStorage.getItem('prgram_rain_disabled') !== 'true';
   if (info) {
-    group.style.display = 'block';
-    document.getElementById('statusEmojiSelect').value = getStatusEmoji(nick);
-
+    group.style.display = 'block'; document.getElementById('statusEmojiSelect').value = getStatusEmoji(nick);
     if (info.rank >= 5) {
       customGroup.style.display = 'block';
-      try {
-        const res = await fetch(`${WORKER_URL}/users?t=${Date.now()}`, { cache: 'no-store' });
-        const data = await res.json();
-        const user = (data.users || []).find(u => u.username === nick.replace('@', ''));
-        document.getElementById('customStatusInput').value = user?.custom_status || '';
-      } catch (e) {}
-    } else {
-      customGroup.style.display = 'none';
-    }
-  } else {
-    group.style.display = 'none';
-    customGroup.style.display = 'none';
-  }
+      try { const res = await fetch(`${WORKER_URL}/users?t=${Date.now()}`, { cache: 'no-store' }); const data = await res.json(); const user = (data.users || []).find(u => u.username === nick.replace('@', '')); document.getElementById('customStatusInput').value = user?.custom_status || ''; } catch (e) {}
+    } else customGroup.style.display = 'none';
+  } else { group.style.display = 'none'; customGroup.style.display = 'none'; }
+  const coins = await fetchCoins(nick.replace('@', ''));
+  const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = coins;
   profileModal.classList.add('show');
 });
-document.getElementById('profileCancel')?.addEventListener('click', () => {
-  playClick();
-  profileModal.classList.remove('show');
-});
+document.getElementById('profileCancel')?.addEventListener('click', () => { playClick(); profileModal.classList.remove('show'); });
 document.getElementById('profileSave')?.addEventListener('click', async () => {
-  playClick();
-  const nick = getProfileNick();
-  const info = getAdminInfo(nick);
-
+  playClick(); const nick = getProfileNick(); const info = getAdminInfo(nick);
   const rainToggle = document.getElementById('rainToggle');
-  if (rainToggle) {
-    const disabled = !rainToggle.checked;
-    localStorage.setItem('prgram_rain_disabled', disabled ? 'true' : 'false');
-    if (disabled) {
-      if (rainInterval) clearInterval(rainInterval);
-      const c = ensureRainContainer();
-      c.innerHTML = '';
-    } else {
-      startEmojiRain(document.documentElement.getAttribute('data-theme') || globalTheme);
-    }
-  }
-
+  if (rainToggle) { const disabled = !rainToggle.checked; localStorage.setItem('prgram_rain_disabled', disabled ? 'true' : 'false'); if (disabled) { if (rainInterval) clearInterval(rainInterval); const c = ensureRainContainer(); c.innerHTML = ''; } else startEmojiRain(document.documentElement.getAttribute('data-theme') || globalTheme); }
   if (info) {
-    const emoji = document.getElementById('statusEmojiSelect').value;
-    setStatusEmoji(nick, emoji);
-    try {
-      await fetch(`${WORKER_URL}/status`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: nick.replace('@', ''), status_emoji: emoji })
-      });
-    } catch (e) {}
-
+    const emoji = document.getElementById('statusEmojiSelect').value; setStatusEmoji(nick, emoji);
+    try { await fetch(`${WORKER_URL}/status`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: nick.replace('@', ''), status_emoji: emoji }) }); } catch (e) {}
     const customInput = document.getElementById('customStatusInput');
-    if (customInput && info.rank >= 5) {
-      const cs = customInput.value.trim();
-      try {
-        await fetch(`${WORKER_URL}/custom-status`, {
-          method: 'PUT', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: nick.replace('@', ''), custom_status: cs })
-        });
-      } catch (e) {}
-    }
+    if (customInput && info.rank >= 5) { const cs = customInput.value.trim(); try { await fetch(`${WORKER_URL}/custom-status`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: nick.replace('@', ''), custom_status: cs }) }); } catch (e) {} }
   }
-  profileModal.classList.remove('show');
-  await renderStaff();
-  renderReviews();
-  renderQuestions();
-  renderMyReviews();
-  renderMyQuestions();
+  profileModal.classList.remove('show'); await renderStaff(); renderReviews(); renderQuestions(); renderMyReviews(); renderMyQuestions();
 });
 
 // ===== ВХОД =====
@@ -416,63 +243,32 @@ let loginPoll = null;
 document.getElementById('loginSubmit')?.addEventListener('click', async () => {
   playClick();
   try {
-    const res = await fetch(`${WORKER_URL}/create-token`, { cache: 'no-store' });
-    const { token } = await res.json();
+    const res = await fetch(`${WORKER_URL}/create-token`, { cache: 'no-store' }); const { token } = await res.json();
     if (!token) { alert('Ошибка создания токена'); return; }
-
     window.open(`https://t.me/${BOT_USERNAME}?start=${token}`, '_blank');
-
     let attempts = 0;
     loginPoll = setInterval(async () => {
-      attempts++;
-      if (attempts > 60) { clearInterval(loginPoll); alert('Время ожидания истекло. Попробуйте снова.'); return; }
+      attempts++; if (attempts > 60) { clearInterval(loginPoll); alert('Время ожидания истекло.'); return; }
       try {
-        const r = await fetch(`${WORKER_URL}/check-token?token=${token}`, { cache: 'no-store' });
-        const data = await r.json();
+        const r = await fetch(`${WORKER_URL}/check-token?token=${token}`, { cache: 'no-store' }); const data = await r.json();
         if (data.status === 'confirmed') {
-          clearInterval(loginPoll);
-          localStorage.setItem('prgram_logged_in', 'true');
-          const nick = '@' + (data.username || 'user');
-          setProfileNick(nick);
-          updateProfileDisplay();
-          document.getElementById('loginModal').classList.remove('show');
-
-          try {
-            await fetch(`${WORKER_URL}/register`, {
-              method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ username: data.username || '', id: data.user_id || 0, first_name: data.first_name || '' })
-            });
-          } catch (e) {}
-
-          const w = document.getElementById('welcomeOverlay');
-          w.classList.add('show');
-          setTimeout(() => { w.classList.remove('show'); window.scrollTo({ top: 0, behavior: 'smooth' }); }, 2200);
-
-          if (data.username === 'Programvlast') {
-            document.getElementById('adminSection').style.display = 'block';
-            document.getElementById('adminLink').style.display = 'block';
-            updateAdminStats();
-          }
-          await touchUser();
-          await renderStaff();
-          renderReviews();
-          renderQuestions();
+          clearInterval(loginPoll); localStorage.setItem('prgram_logged_in', 'true'); const nick = '@' + (data.username || 'user');
+          setProfileNick(nick); updateProfileDisplay(); document.getElementById('loginModal').classList.remove('show');
+          try { await fetch(`${WORKER_URL}/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: data.username || '', id: data.user_id || 0, first_name: data.first_name || '' }) }); } catch (e) {}
+          const w = document.getElementById('welcomeOverlay'); w.classList.add('show'); setTimeout(() => { w.classList.remove('show'); window.scrollTo({ top: 0, behavior: 'smooth' }); }, 2200);
+          if (data.username === 'Programvlast') { document.getElementById('adminSection').style.display = 'block'; document.getElementById('adminLink').style.display = 'block'; updateAdminStats(); }
+          await touchUser(); await renderStaff(); renderReviews(); renderQuestions(); renderLeaderboard();
         }
       } catch (e) {}
     }, 2000);
   } catch (e) { alert('Ошибка соединения с сервером'); }
 });
-document.getElementById('loginCancel')?.addEventListener('click', () => {
-  playClick();
-  if (loginPoll) clearInterval(loginPoll);
-  document.getElementById('loginModal').classList.remove('show');
-});
+document.getElementById('loginCancel')?.addEventListener('click', () => { playClick(); if (loginPoll) clearInterval(loginPoll); document.getElementById('loginModal').classList.remove('show'); });
 
 // ===== СТАТИСТИКА =====
 async function updateAdminStats() {
   try {
-    const res = await fetch(`${WORKER_URL}/stats?t=${Date.now()}`, { cache: 'no-store' });
-    const data = await res.json();
+    const res = await fetch(`${WORKER_URL}/stats?t=${Date.now()}`, { cache: 'no-store' }); const data = await res.json();
     document.getElementById('statUsers').textContent = data.users ?? 0;
     document.getElementById('statRegistered').textContent = data.registered ?? 0;
     document.getElementById('statOnline').textContent = data.online ?? 0;
@@ -484,12 +280,8 @@ async function updateAdminStats() {
 let statsChart = null;
 async function updateStatsChart() {
   try {
-    const res = await fetch(`${WORKER_URL}/stats/chart?t=${Date.now()}`, { cache: 'no-store' });
-    const data = await res.json();
-    const canvas = document.getElementById('statsChart');
-    if (!canvas) return;
-    if (statsChart) statsChart.destroy();
-
+    const res = await fetch(`${WORKER_URL}/stats/chart?t=${Date.now()}`, { cache: 'no-store' }); const data = await res.json();
+    const canvas = document.getElementById('statsChart'); if (!canvas) return; if (statsChart) statsChart.destroy();
     statsChart = new Chart(canvas, {
       type: 'line',
       data: {
@@ -501,9 +293,7 @@ async function updateStatsChart() {
         ]
       },
       options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: { mode: 'index', intersect: false },
+        responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
         plugins: {
           legend: { position: 'bottom', labels: { color: '#e0e6f0', boxWidth: 16, boxHeight: 3, padding: 14, font: { size: 13, weight: '600' }, usePointStyle: true, pointStyle: 'line' } },
           tooltip: { backgroundColor: 'rgba(20,26,46,0.95)', borderColor: '#6c8cff', borderWidth: 1, titleColor: '#e0e6f0', bodyColor: '#b0b8d0', padding: 12, cornerRadius: 10 }
@@ -519,69 +309,43 @@ async function updateStatsChart() {
 
 // ===== TOUCH =====
 async function touchUser() {
-  const nick = getProfileNick();
-  if (!nick) return;
-  try {
-    await fetch(`${WORKER_URL}/register`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: nick.replace('@', '') })
-    });
-  } catch (e) {}
+  const nick = getProfileNick(); if (!nick) return;
+  try { await fetch(`${WORKER_URL}/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: nick.replace('@', '') }) }); } catch (e) {}
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) touchUser(); });
 
 // ===== АККОРДЕОН =====
-document.querySelectorAll('.rank-header').forEach(header => {
-  header.addEventListener('click', () => { playClick(); header.parentElement.classList.toggle('open'); });
-});
+document.querySelectorAll('.rank-header').forEach(header => { header.addEventListener('click', () => { playClick(); header.parentElement.classList.toggle('open'); }); });
 
 // ===== ПОИСК =====
 document.getElementById('search')?.addEventListener('input', (e) => {
   const query = e.target.value.toLowerCase();
-  document.querySelectorAll('.rank-card').forEach(card => {
-    const text = card.textContent.toLowerCase() + ' ' + (card.dataset.search || '');
-    card.style.display = text.includes(query) ? 'block' : 'none';
-  });
+  document.querySelectorAll('.rank-card').forEach(card => { const text = card.textContent.toLowerCase() + ' ' + (card.dataset.search || ''); card.style.display = text.includes(query) ? 'block' : 'none'; });
 });
 
 // ===== ЗВЁЗДЫ =====
 let reviewRating = 0;
 document.querySelectorAll('#reviewStars .star').forEach(star => {
-  star.addEventListener('click', () => {
-    playClick();
-    reviewRating = parseInt(star.dataset.value);
-    document.querySelectorAll('#reviewStars .star').forEach(s => { s.classList.toggle('active', parseInt(s.dataset.value) <= reviewRating); });
-  });
+  star.addEventListener('click', () => { playClick(); reviewRating = parseInt(star.dataset.value); document.querySelectorAll('#reviewStars .star').forEach(s => { s.classList.toggle('active', parseInt(s.dataset.value) <= reviewRating); }); });
 });
 
 // ===== ЖУЧКИ =====
 let questionImportance = 0;
 document.querySelectorAll('#questionBugs .bug').forEach(bug => {
-  bug.addEventListener('click', () => {
-    playClick();
-    questionImportance = parseInt(bug.dataset.value);
-    document.querySelectorAll('#questionBugs .bug').forEach(b => { b.classList.toggle('active', parseInt(b.dataset.value) <= questionImportance); });
-  });
+  bug.addEventListener('click', () => { playClick(); questionImportance = parseInt(bug.dataset.value); document.querySelectorAll('#questionBugs .bug').forEach(b => { b.classList.toggle('active', parseInt(b.dataset.value) <= questionImportance); }); });
 });
 
 // ===== КОНФЕТТИ =====
 function launchConfetti() {
-  const canvas = document.getElementById('confettiCanvas');
-  const ctx = canvas.getContext('2d');
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
-  const pieces = [];
-  const colors = ['#6c8cff','#a78bfa','#f472b6','#fbbf24','#34d399','#fb7185'];
-  for (let i = 0; i < 150; i++) {
-    pieces.push({ x: Math.random() * canvas.width, y: -20 - Math.random() * canvas.height, w: 6 + Math.random() * 8, h: 8 + Math.random() * 10, color: colors[Math.floor(Math.random() * colors.length)], vx: (Math.random() - 0.5) * 4, vy: 2 + Math.random() * 4, rot: Math.random() * Math.PI, vrot: (Math.random() - 0.5) * 0.2 });
-  }
+  const canvas = document.getElementById('confettiCanvas'); const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+  const pieces = []; const colors = ['#6c8cff','#a78bfa','#f472b6','#fbbf24','#34d399','#fb7185'];
+  for (let i = 0; i < 150; i++) pieces.push({ x: Math.random() * canvas.width, y: -20 - Math.random() * canvas.height, w: 6 + Math.random() * 8, h: 8 + Math.random() * 10, color: colors[Math.floor(Math.random() * colors.length)], vx: (Math.random() - 0.5) * 4, vy: 2 + Math.random() * 4, rot: Math.random() * Math.PI, vrot: (Math.random() - 0.5) * 0.2 });
   let frame = 0;
   function animate() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     pieces.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.rot += p.vrot; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.color; ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h); ctx.restore(); });
-    frame++;
-    if (frame < 180) requestAnimationFrame(animate);
-    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+    frame++; if (frame < 180) requestAnimationFrame(animate); else ctx.clearRect(0, 0, canvas.width, canvas.height);
   }
   animate();
 }
@@ -590,597 +354,271 @@ function launchConfetti() {
 function attachSwipe(inner, card, onSwipe) {
   let startX = 0, startY = 0, swiping = false;
   card.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; startY = e.touches[0].clientY; swiping = false; }, { passive: true });
-  card.addEventListener('touchmove', (e) => {
-    const dx = e.touches[0].clientX - startX;
-    const dy = e.touches[0].clientY - startY;
-    if (Math.abs(dx) > Math.abs(dy) && dx < -30) { swiping = true; card.classList.add('swiping'); inner.style.transform = `translateX(${Math.max(dx, -90)}px)`; }
-  }, { passive: true });
-  card.addEventListener('touchend', () => {
-    if (swiping) { card.classList.remove('swiping'); inner.style.transform = ''; playClick(); onSwipe(); }
-    swiping = false;
-  });
+  card.addEventListener('touchmove', (e) => { const dx = e.touches[0].clientX - startX; const dy = e.touches[0].clientY - startY; if (Math.abs(dx) > Math.abs(dy) && dx < -30) { swiping = true; card.classList.add('swiping'); inner.style.transform = `translateX(${Math.max(dx, -90)}px)`; } }, { passive: true });
+  card.addEventListener('touchend', () => { if (swiping) { card.classList.remove('swiping'); inner.style.transform = ''; playClick(); onSwipe(); } swiping = false; });
 }
 
-// ===== ЛОКАЛЬНЫЙ КЭШ + MERGE =====
-let localReviews = getStore('prgram_local_reviews');
-let localQuestions = getStore('prgram_local_questions');
-
+// ===== КЭШ + MERGE =====
+let localReviews = getStore('prgram_local_reviews'); let localQuestions = getStore('prgram_local_questions');
 function cleanOldTemp() {
   const now = Date.now();
   const filterOld = (arr) => arr.filter(x => { if (x.id.startsWith('temp_')) return x.date && (now - x.date < 30000); return true; });
-  localReviews = filterOld(localReviews);
-  localQuestions = filterOld(localQuestions);
-  saveLocalCache();
+  localReviews = filterOld(localReviews); localQuestions = filterOld(localQuestions); saveLocalCache();
 }
 function saveLocalCache() { setStore('prgram_local_reviews', localReviews); setStore('prgram_local_questions', localQuestions); }
 function mergeArrays(local, remote) {
-  const result = [...remote];
-  const remoteClientIds = new Set(remote.map(x => x.client_id).filter(Boolean));
-  const remoteIds = new Set(remote.map(x => x.id));
-  for (const item of local) {
-    if (item.id.startsWith('temp_')) { if (!remoteClientIds.has(item.id) && !remoteIds.has(item.id)) result.push(item); }
-  }
-  result.sort((a, b) => b.date - a.date);
-  return result;
+  const result = [...remote]; const remoteClientIds = new Set(remote.map(x => x.client_id).filter(Boolean)); const remoteIds = new Set(remote.map(x => x.id));
+  for (const item of local) if (item.id.startsWith('temp_')) { if (!remoteClientIds.has(item.id) && !remoteIds.has(item.id)) result.push(item); }
+  result.sort((a, b) => b.date - a.date); return result;
 }
 
 // ===== API =====
-async function fetchReviews() {
-  try {
-    cleanOldTemp();
-    const res = await fetch(`${WORKER_URL}/reviews?t=${Date.now()}`, { cache: 'no-store' });
-    const data = await res.json();
-    const remote = data.reviews || [];
-    localReviews = mergeArrays(localReviews, remote);
-    saveLocalCache();
-    return localReviews;
-  } catch (e) { return localReviews; }
-}
-async function fetchQuestions() {
-  try {
-    cleanOldTemp();
-    const res = await fetch(`${WORKER_URL}/questions?t=${Date.now()}`, { cache: 'no-store' });
-    const data = await res.json();
-    const remote = data.questions || [];
-    localQuestions = mergeArrays(localQuestions, remote);
-    saveLocalCache();
-    return localQuestions;
-  } catch (e) { return localQuestions; }
-}
-async function saveReview(review) {
-  try { await fetch(`${WORKER_URL}/reviews`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(review) }); } catch (e) {}
-}
-async function saveQuestionRemote(question) {
-  try { await fetch(`${WORKER_URL}/questions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(question) }); } catch (e) {}
-}
-async function updateReview(id, data) {
-  try { await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); } catch (e) {}
-}
-async function deleteReview(id) {
-  try { await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'DELETE' }); localReviews = localReviews.filter(x => x.id !== id && x.client_id !== id); saveLocalCache(); } catch (e) {}
-}
-async function updateQuestion(id, data) {
-  try { await fetch(`${WORKER_URL}/questions/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); } catch (e) {}
-}
-async function deleteQuestion(id) {
-  try { await fetch(`${WORKER_URL}/questions/${id}`, { method: 'DELETE' }); localQuestions = localQuestions.filter(x => x.id !== id && x.client_id !== id); saveLocalCache(); } catch (e) {}
-}
+async function fetchReviews() { try { cleanOldTemp(); const res = await fetch(`${WORKER_URL}/reviews?t=${Date.now()}`, { cache: 'no-store' }); const data = await res.json(); const remote = data.reviews || []; localReviews = mergeArrays(localReviews, remote); saveLocalCache(); return localReviews; } catch (e) { return localReviews; } }
+async function fetchQuestions() { try { cleanOldTemp(); const res = await fetch(`${WORKER_URL}/questions?t=${Date.now()}`, { cache: 'no-store' }); const data = await res.json(); const remote = data.questions || []; localQuestions = mergeArrays(localQuestions, remote); saveLocalCache(); return localQuestions; } catch (e) { return localQuestions; } }
+async function saveReview(review) { try { await fetch(`${WORKER_URL}/reviews`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(review) }); } catch (e) {} }
+async function saveQuestionRemote(question) { try { await fetch(`${WORKER_URL}/questions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(question) }); } catch (e) {} }
+async function updateReview(id, data) { try { await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); } catch (e) {} }
+async function deleteReview(id) { try { await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'DELETE' }); localReviews = localReviews.filter(x => x.id !== id && x.client_id !== id); saveLocalCache(); } catch (e) {} }
+async function updateQuestion(id, data) { try { await fetch(`${WORKER_URL}/questions/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); } catch (e) {} }
+async function deleteQuestion(id) { try { await fetch(`${WORKER_URL}/questions/${id}`, { method: 'DELETE' }); localQuestions = localQuestions.filter(x => x.id !== id && x.client_id !== id); saveLocalCache(); } catch (e) {} }
 
 // ===== ОТЗЫВЫ =====
 async function renderReviews() {
-  const list = document.getElementById('reviewList');
-  const reviews = await fetchReviews();
+  const list = document.getElementById('reviewList'); const reviews = await fetchReviews();
   if (!reviews.length) { list.innerHTML = '<div class="no-reviews">Пока нет отзывов. Будьте первым! 🌟</div>'; return; }
   list.innerHTML = reviews.map(r => {
     const comments = r.comments || [];
-    return `
-    <div class="review-item" data-id="${r.id}">
-      <div class="swipe-hint">← Свайп<br>коммент</div>
-      <div class="review-inner">
-        <div class="review-head">
-          <span class="review-nick">${nickWithStatus(r.nick, r.status_emoji, r.online, r.custom_status)}</span>
-          <span class="review-stars">${'★'.repeat(r.rating)}${'☆'.repeat(6 - r.rating)}</span>
-        </div>
-        <div class="review-text">${escapeHtml(r.text)}</div>
-        <button class="btn small comments-btn" data-toggle-comments="${r.id}">💬 Комментарии отзыва (${comments.length})</button>
-        <div class="comments-block" data-comments="${r.id}">
-          ${comments.length ? comments.map(c => `
-            <div class="comment-item" data-cid="${c.id}">
-              <div class="swipe-hint">← Свайп<br>ответить</div>
-              <div class="comment-inner">
-                <div class="comment-head">
-                  <span class="comment-nick">${nickWithStatus(c.nick, c.status_emoji, c.online, c.custom_status)}</span>
-                  ${c.replyTo ? `<span class="comment-to">→ ${escapeHtml(c.replyTo)}</span>` : ''}
-                </div>
-                <div class="comment-text">${escapeHtml(c.text)}</div>
-                <div class="comment-form" data-reply-form="${c.id}" style="display:none;">
-                  <input placeholder="Ответить на комментарий..." data-c-reply-input="${c.id}">
-                  <input class="cf-to" placeholder="@тег" data-c-reply-to="${c.id}" value="${escapeHtml(c.nick || '')}">
-                  <button class="btn small" data-c-reply-btn="${c.id}">Ответить</button>
-                </div>
-              </div>
-            </div>
-          `).join('') : '<div class="no-reviews" style="font-size:0.85rem;">Комментариев пока нет.</div>'}
-          <div class="comment-form">
-            <input placeholder="Написать комментарий..." data-r-comment-input="${r.id}">
-            <button class="btn small" data-r-comment-btn="${r.id}">Отправить</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  `}).join('');
-
+    return `<div class="review-item" data-id="${r.id}"><div class="swipe-hint">← Свайп<br>коммент</div><div class="review-inner"><div class="review-head"><span class="review-nick">${nickWithStatus(r.nick, r.status_emoji, r.online, r.custom_status)}</span><span class="review-stars">${'★'.repeat(r.rating)}${'☆'.repeat(6 - r.rating)}</span></div><div class="review-text">${escapeHtml(r.text)}</div><button class="btn small comments-btn" data-toggle-comments="${r.id}">💬 Комментарии отзыва (${comments.length})</button><div class="comments-block" data-comments="${r.id}">${comments.length ? comments.map(c => `<div class="comment-item" data-cid="${c.id}"><div class="swipe-hint">← Свайп<br>ответить</div><div class="comment-inner"><div class="comment-head"><span class="comment-nick">${nickWithStatus(c.nick, c.status_emoji, c.online, c.custom_status)}</span>${c.replyTo ? `<span class="comment-to">→ ${escapeHtml(c.replyTo)}</span>` : ''}</div><div class="comment-text">${escapeHtml(c.text)}</div><div class="comment-form" data-reply-form="${c.id}" style="display:none;"><input placeholder="Ответить на комментарий..." data-c-reply-input="${c.id}"><input class="cf-to" placeholder="@тег" data-c-reply-to="${c.id}" value="${escapeHtml(c.nick || '')}"><button class="btn small" data-c-reply-btn="${c.id}">Ответить</button></div></div></div>`).join('') : '<div class="no-reviews" style="font-size:0.85rem;">Комментариев пока нет.</div>'}<div class="comment-form"><input placeholder="Написать комментарий..." data-r-comment-input="${r.id}"><button class="btn small" data-r-comment-btn="${r.id}">Отправить</button></div></div></div></div>`;
+  }).join('');
   list.querySelectorAll('.review-item').forEach(card => {
     const inner = card.querySelector('.review-inner'); const id = card.dataset.id;
-    attachSwipe(inner, card, () => {
-      const block = card.querySelector(`[data-comments="${id}"]`);
-      if (block) { block.classList.add('show'); block.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
-    });
-    card.querySelectorAll('.comment-item').forEach(cc => {
-      const cInner = cc.querySelector('.comment-inner'); const cid = cc.dataset.cid;
-      attachSwipe(cInner, cc, () => {
-        const form = cc.querySelector(`[data-reply-form="${cid}"]`);
-        if (form) { form.style.display = 'flex'; form.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
-      });
-    });
+    attachSwipe(inner, card, () => { const block = card.querySelector(`[data-comments="${id}"]`); if (block) { block.classList.add('show'); block.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } });
+    card.querySelectorAll('.comment-item').forEach(cc => { const cInner = cc.querySelector('.comment-inner'); const cid = cc.dataset.cid; attachSwipe(cInner, cc, () => { const form = cc.querySelector(`[data-reply-form="${cid}"]`); if (form) { form.style.display = 'flex'; form.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } }); });
   });
-
-  list.querySelectorAll('[data-toggle-comments]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      playClick(); const id = btn.dataset.toggleComments;
-      const block = list.querySelector(`[data-comments="${id}"]`);
-      if (block) block.classList.toggle('show');
-    });
-  });
-
-  list.querySelectorAll('[data-r-comment-btn]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      playClick(); const id = btn.dataset.rCommentBtn;
-      const card = btn.closest('.review-item');
-      const text = card.querySelector(`[data-r-comment-input="${id}"]`).value.trim();
-      if (!text) { alert('Напишите комментарий!'); return; }
-      const nick = getProfileNick() || 'Гость';
-      const reviews = await fetchReviews(); const rev = reviews.find(x => x.id === id);
-      if (!rev) return;
-      rev.comments = rev.comments || [];
-      rev.comments.push({ id: 'c_' + Date.now(), nick, text, date: Date.now() });
-      await updateReview(id, { comments: rev.comments });
-      await renderReviews(); await renderMyReviews();
-      const nb = document.querySelector(`[data-comments="${id}"]`); if (nb) nb.classList.add('show');
-    });
-  });
-
-  list.querySelectorAll('[data-c-reply-btn]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      playClick(); const cid = btn.dataset.cReplyBtn;
-      const cc = btn.closest('.comment-item'); const reviewCard = btn.closest('.review-item');
-      const rid = reviewCard.dataset.id;
-      const text = cc.querySelector(`[data-c-reply-input="${cid}"]`).value.trim();
-      const replyTo = cc.querySelector(`[data-c-reply-to="${cid}"]`).value.trim();
-      if (!text) { alert('Напишите ответ!'); return; }
-      const nick = getProfileNick() || 'Гость';
-      const reviews = await fetchReviews(); const rev = reviews.find(x => x.id === rid);
-      if (!rev) return;
-      rev.comments = rev.comments || [];
-      rev.comments.push({ id: 'c_' + Date.now(), nick, text, replyTo, date: Date.now() });
-      await updateReview(rid, { comments: rev.comments });
-      await renderReviews(); await renderMyReviews();
-      const nb = document.querySelector(`[data-comments="${rid}"]`); if (nb) nb.classList.add('show');
-    });
-  });
+  list.querySelectorAll('[data-toggle-comments]').forEach(btn => btn.addEventListener('click', () => { playClick(); const id = btn.dataset.toggleComments; const block = list.querySelector(`[data-comments="${id}"]`); if (block) block.classList.toggle('show'); }));
+  list.querySelectorAll('[data-r-comment-btn]').forEach(btn => btn.addEventListener('click', async () => {
+    playClick(); const id = btn.dataset.rCommentBtn; const card = btn.closest('.review-item'); const text = card.querySelector(`[data-r-comment-input="${id}"]`).value.trim();
+    if (!text) { alert('Напишите комментарий!'); return; } const nick = getProfileNick() || 'Гость';
+    const reviews = await fetchReviews(); const rev = reviews.find(x => x.id === id); if (!rev) return;
+    rev.comments = rev.comments || []; rev.comments.push({ id: 'c_' + Date.now(), nick, text, date: Date.now() });
+    await updateReview(id, { comments: rev.comments }); await renderReviews(); await renderMyReviews(); const nb = document.querySelector(`[data-comments="${id}"]`); if (nb) nb.classList.add('show');
+  }));
+  list.querySelectorAll('[data-c-reply-btn]').forEach(btn => btn.addEventListener('click', async () => {
+    playClick(); const cid = btn.dataset.cReplyBtn; const cc = btn.closest('.comment-item'); const reviewCard = btn.closest('.review-item'); const rid = reviewCard.dataset.id;
+    const text = cc.querySelector(`[data-c-reply-input="${cid}"]`).value.trim(); const replyTo = cc.querySelector(`[data-c-reply-to="${cid}"]`).value.trim();
+    if (!text) { alert('Напишите ответ!'); return; } const nick = getProfileNick() || 'Гость';
+    const reviews = await fetchReviews(); const rev = reviews.find(x => x.id === rid); if (!rev) return;
+    rev.comments = rev.comments || []; rev.comments.push({ id: 'c_' + Date.now(), nick, text, replyTo, date: Date.now() });
+    await updateReview(rid, { comments: rev.comments }); await renderReviews(); await renderMyReviews(); const nb = document.querySelector(`[data-comments="${rid}"]`); if (nb) nb.classList.add('show');
+  }));
 }
 
 // ===== ВОПРОСЫ =====
 async function renderQuestions() {
-  const list = document.getElementById('questionList');
-  const questions = await fetchQuestions();
+  const list = document.getElementById('questionList'); const questions = await fetchQuestions();
   if (!questions.length) { list.innerHTML = '<div class="no-reviews">Пока нет вопросов. Задайте первый! ❓</div>'; return; }
   list.innerHTML = questions.map(q => {
     const comments = q.comments || [];
-    return `
-    <div class="question-item ${q.urgent ? 'urgent' : ''}" data-id="${q.id}">
-      <div class="swipe-hint">← Свайп<br>коммент</div>
-      <div class="question-inner">
-        <div class="review-head">
-          <span class="review-nick">${nickWithStatus(q.nick, q.status_emoji, q.online, q.custom_status)}</span>
-          <span class="review-bugs">${'🐛'.repeat(q.importance)}</span>
-        </div>
-        <div class="review-text">${escapeHtml(q.text)}</div>
-        ${q.urgent ? `<div class="urgent-badge">🔴 Очень срочный вопрос или предложение. Необходимо его закрыть</div>` : ''}
-        <button class="btn small comments-btn" data-toggle-qcomments="${q.id}">💬 Комментарии вопроса (${comments.length})</button>
-        <div class="comments-block" data-qcomments="${q.id}">
-          ${comments.length ? comments.map(c => `
-            <div class="comment-item" data-cid="${c.id}">
-              <div class="swipe-hint">← Свайп<br>ответить</div>
-              <div class="comment-inner">
-                <div class="comment-head">
-                  <span class="comment-nick">${nickWithStatus(c.nick, c.status_emoji, c.online, c.custom_status)}</span>
-                  ${c.replyTo ? `<span class="comment-to">→ ${escapeHtml(c.replyTo)}</span>` : ''}
-                </div>
-                <div class="comment-text">${escapeHtml(c.text)}</div>
-                <div class="comment-form" data-q-reply-form="${c.id}" style="display:none;">
-                  <input placeholder="Ответить на комментарий..." data-cq-reply-input="${c.id}">
-                  <input class="cf-to" placeholder="@тег" data-cq-reply-to="${c.id}" value="${escapeHtml(c.nick || '')}">
-                  <button class="btn small" data-cq-reply-btn="${c.id}">Ответить</button>
-                </div>
-              </div>
-            </div>
-          `).join('') : '<div class="no-reviews" style="font-size:0.85rem;">Комментариев пока нет.</div>'}
-          <div class="comment-form">
-            <input placeholder="Написать комментарий..." data-q-comment-input="${q.id}">
-            <button class="btn small" data-q-comment-btn="${q.id}">Отправить</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  `}).join('');
-
+    return `<div class="question-item ${q.urgent ? 'urgent' : ''}" data-id="${q.id}"><div class="swipe-hint">← Свайп<br>коммент</div><div class="question-inner"><div class="review-head"><span class="review-nick">${nickWithStatus(q.nick, q.status_emoji, q.online, q.custom_status)}</span><span class="review-bugs">${'🐛'.repeat(q.importance)}</span></div><div class="review-text">${escapeHtml(q.text)}</div>${q.urgent ? `<div class="urgent-badge">🔴 Очень срочный вопрос или предложение. Необходимо его закрыть</div>` : ''}<button class="btn small comments-btn" data-toggle-qcomments="${q.id}">💬 Комментарии вопроса (${comments.length})</button><div class="comments-block" data-qcomments="${q.id}">${comments.length ? comments.map(c => `<div class="comment-item" data-cid="${c.id}"><div class="swipe-hint">← Свайп<br>ответить</div><div class="comment-inner"><div class="comment-head"><span class="comment-nick">${nickWithStatus(c.nick, c.status_emoji, c.online, c.custom_status)}</span>${c.replyTo ? `<span class="comment-to">→ ${escapeHtml(c.replyTo)}</span>` : ''}</div><div class="comment-text">${escapeHtml(c.text)}</div><div class="comment-form" data-q-reply-form="${c.id}" style="display:none;"><input placeholder="Ответить на комментарий..." data-cq-reply-input="${c.id}"><input class="cf-to" placeholder="@тег" data-cq-reply-to="${c.id}" value="${escapeHtml(c.nick || '')}"><button class="btn small" data-cq-reply-btn="${c.id}">Ответить</button></div></div></div>`).join('') : '<div class="no-reviews" style="font-size:0.85rem;">Комментариев пока нет.</div>'}<div class="comment-form"><input placeholder="Написать комментарий..." data-q-comment-input="${q.id}"><button class="btn small" data-q-comment-btn="${q.id}">Отправить</button></div></div></div></div>`;
+  }).join('');
   list.querySelectorAll('.question-item').forEach(card => {
     const inner = card.querySelector('.question-inner'); const id = card.dataset.id;
-    attachSwipe(inner, card, () => {
-      const block = card.querySelector(`[data-qcomments="${id}"]`);
-      if (block) { block.classList.add('show'); block.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
-    });
-    card.querySelectorAll('.comment-item').forEach(cc => {
-      const cInner = cc.querySelector('.comment-inner'); const cid = cc.dataset.cid;
-      attachSwipe(cInner, cc, () => {
-        const form = cc.querySelector(`[data-q-reply-form="${cid}"]`);
-        if (form) { form.style.display = 'flex'; form.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
-      });
-    });
+    attachSwipe(inner, card, () => { const block = card.querySelector(`[data-qcomments="${id}"]`); if (block) { block.classList.add('show'); block.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } });
+    card.querySelectorAll('.comment-item').forEach(cc => { const cInner = cc.querySelector('.comment-inner'); const cid = cc.dataset.cid; attachSwipe(cInner, cc, () => { const form = cc.querySelector(`[data-q-reply-form="${cid}"]`); if (form) { form.style.display = 'flex'; form.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } }); });
   });
-
-  list.querySelectorAll('[data-toggle-qcomments]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      playClick(); const id = btn.dataset.toggleQcomments;
-      const block = list.querySelector(`[data-qcomments="${id}"]`);
-      if (block) block.classList.toggle('show');
-    });
-  });
-
-  list.querySelectorAll('[data-q-comment-btn]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      playClick(); const id = btn.dataset.qCommentBtn;
-      const card = btn.closest('.question-item');
-      const text = card.querySelector(`[data-q-comment-input="${id}"]`).value.trim();
-      if (!text) { alert('Напишите комментарий!'); return; }
-      const nick = getProfileNick() || 'Гость';
-      const questions = await fetchQuestions(); const q = questions.find(x => x.id === id);
-      if (!q) return;
-      q.comments = q.comments || [];
-      q.comments.push({ id: 'c_' + Date.now(), nick, text, date: Date.now() });
-      await updateQuestion(id, { comments: q.comments });
-      await renderQuestions(); await renderMyQuestions();
-      const nb = document.querySelector(`[data-qcomments="${id}"]`); if (nb) nb.classList.add('show');
-    });
-  });
-
-  list.querySelectorAll('[data-cq-reply-btn]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      playClick(); const cid = btn.dataset.cqReplyBtn;
-      const cc = btn.closest('.comment-item'); const questionCard = btn.closest('.question-item');
-      const qid = questionCard.dataset.id;
-      const text = cc.querySelector(`[data-cq-reply-input="${cid}"]`).value.trim();
-      const replyTo = cc.querySelector(`[data-cq-reply-to="${cid}"]`).value.trim();
-      if (!text) { alert('Напишите ответ!'); return; }
-      const nick = getProfileNick() || 'Гость';
-      const questions = await fetchQuestions(); const q = questions.find(x => x.id === qid);
-      if (!q) return;
-      q.comments = q.comments || [];
-      q.comments.push({ id: 'c_' + Date.now(), nick, text, replyTo, date: Date.now() });
-      await updateQuestion(qid, { comments: q.comments });
-      await renderQuestions(); await renderMyQuestions();
-      const nb = document.querySelector(`[data-qcomments="${qid}"]`); if (nb) nb.classList.add('show');
-    });
-  });
+  list.querySelectorAll('[data-toggle-qcomments]').forEach(btn => btn.addEventListener('click', () => { playClick(); const id = btn.dataset.toggleQcomments; const block = list.querySelector(`[data-qcomments="${id}"]`); if (block) block.classList.toggle('show'); }));
+  list.querySelectorAll('[data-q-comment-btn]').forEach(btn => btn.addEventListener('click', async () => {
+    playClick(); const id = btn.dataset.qCommentBtn; const card = btn.closest('.question-item'); const text = card.querySelector(`[data-q-comment-input="${id}"]`).value.trim();
+    if (!text) { alert('Напишите комментарий!'); return; } const nick = getProfileNick() || 'Гость';
+    const questions = await fetchQuestions(); const q = questions.find(x => x.id === id); if (!q) return;
+    q.comments = q.comments || []; q.comments.push({ id: 'c_' + Date.now(), nick, text, date: Date.now() });
+    await updateQuestion(id, { comments: q.comments }); await renderQuestions(); await renderMyQuestions(); const nb = document.querySelector(`[data-qcomments="${id}"]`); if (nb) nb.classList.add('show');
+  }));
+  list.querySelectorAll('[data-cq-reply-btn]').forEach(btn => btn.addEventListener('click', async () => {
+    playClick(); const cid = btn.dataset.cqReplyBtn; const cc = btn.closest('.comment-item'); const questionCard = btn.closest('.question-item'); const qid = questionCard.dataset.id;
+    const text = cc.querySelector(`[data-cq-reply-input="${cid}"]`).value.trim(); const replyTo = cc.querySelector(`[data-cq-reply-to="${cid}"]`).value.trim();
+    if (!text) { alert('Напишите ответ!'); return; } const nick = getProfileNick() || 'Гость';
+    const questions = await fetchQuestions(); const q = questions.find(x => x.id === qid); if (!q) return;
+    q.comments = q.comments || []; q.comments.push({ id: 'c_' + Date.now(), nick, text, replyTo, date: Date.now() });
+    await updateQuestion(qid, { comments: q.comments }); await renderQuestions(); await renderMyQuestions(); const nb = document.querySelector(`[data-qcomments="${qid}"]`); if (nb) nb.classList.add('show');
+  }));
 }
 
 // ===== МОИ ОТЗЫВЫ =====
 async function renderMyReviews() {
-  const box = document.getElementById('myReviewsList');
-  const all = await fetchReviews();
-  const reviews = all.filter(r => r.owner === userId);
+  const box = document.getElementById('myReviewsList'); const all = await fetchReviews(); const reviews = all.filter(r => r.owner === userId);
   if (!reviews.length) { box.innerHTML = '<div class="no-reviews">Вы ещё не оставляли отзывов.</div>'; return; }
-  box.innerHTML = reviews.map(r => `
-    <div class="mine-item" data-mid="${r.id}">
-      <div class="review-head">
-        <span class="review-nick">${nickWithStatus(r.nick, r.status_emoji, r.online, r.custom_status)}</span>
-        <span class="review-stars">${'★'.repeat(r.rating)}${'☆'.repeat(6 - r.rating)}</span>
-      </div>
-      <div class="review-text">${escapeHtml(r.text)}</div>
-      <div class="mine-edit-row">
-        <div class="stars" data-edit-stars="${r.id}">
-          ${[1,2,3,4,5,6].map(v => `<span class="star ${v <= r.rating ? 'active' : ''}" data-value="${v}">★</span>`).join('')}
-        </div>
-      </div>
-      <div class="mine-edit-row">
-        <textarea class="form-textarea" data-edit-text="${r.id}" style="min-height:60px;">${escapeHtml(r.text)}</textarea>
-      </div>
-      <div class="mine-edit-row">
-        <button class="btn small" data-save-review="${r.id}">Сохранить</button>
-        <button class="btn small danger" data-del-review="${r.id}">Удалить</button>
-      </div>
-    </div>
-  `).join('');
-
-  box.querySelectorAll('[data-edit-stars]').forEach(starBox => {
-    starBox.querySelectorAll('.star').forEach(star => {
-      star.addEventListener('click', async () => {
-        playClick(); const val = parseInt(star.dataset.value); const id = starBox.dataset.editStars;
-        await updateReview(id, { rating: val });
-        await renderMyReviews(); await renderReviews();
-      });
-    });
-  });
-
-  box.querySelectorAll('[data-save-review]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      playClick(); const id = btn.dataset.saveReview;
-      const text = box.querySelector(`[data-edit-text="${id}"]`).value.trim();
-      if (!text) { alert('Текст не может быть пустым!'); return; }
-      await updateReview(id, { text });
-      await renderMyReviews(); await renderReviews();
-    });
-  });
-
-  box.querySelectorAll('[data-del-review]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      playClick(); if (!confirm('Удалить этот отзыв?')) return;
-      const id = btn.dataset.delReview;
-      await deleteReview(id);
-      await renderMyReviews(); await renderReviews();
-    });
-  });
+  box.innerHTML = reviews.map(r => `<div class="mine-item" data-mid="${r.id}"><div class="review-head"><span class="review-nick">${nickWithStatus(r.nick, r.status_emoji, r.online, r.custom_status)}</span><span class="review-stars">${'★'.repeat(r.rating)}${'☆'.repeat(6 - r.rating)}</span></div><div class="review-text">${escapeHtml(r.text)}</div><div class="mine-edit-row"><div class="stars" data-edit-stars="${r.id}">${[1,2,3,4,5,6].map(v => `<span class="star ${v <= r.rating ? 'active' : ''}" data-value="${v}">★</span>`).join('')}</div></div><div class="mine-edit-row"><textarea class="form-textarea" data-edit-text="${r.id}" style="min-height:60px;">${escapeHtml(r.text)}</textarea></div><div class="mine-edit-row"><button class="btn small" data-save-review="${r.id}">Сохранить</button><button class="btn small danger" data-del-review="${r.id}">Удалить</button></div></div>`).join('');
+  box.querySelectorAll('[data-edit-stars]').forEach(starBox => starBox.querySelectorAll('.star').forEach(star => star.addEventListener('click', async () => { playClick(); const val = parseInt(star.dataset.value); const id = starBox.dataset.editStars; await updateReview(id, { rating: val }); await renderMyReviews(); await renderReviews(); })));
+  box.querySelectorAll('[data-save-review]').forEach(btn => btn.addEventListener('click', async () => { playClick(); const id = btn.dataset.saveReview; const text = box.querySelector(`[data-edit-text="${id}"]`).value.trim(); if (!text) { alert('Текст не может быть пустым!'); return; } await updateReview(id, { text }); await renderMyReviews(); await renderReviews(); }));
+  box.querySelectorAll('[data-del-review]').forEach(btn => btn.addEventListener('click', async () => { playClick(); if (!confirm('Удалить этот отзыв?')) return; const id = btn.dataset.delReview; await deleteReview(id); await renderMyReviews(); await renderReviews(); }));
 }
 
 // ===== МОИ ВОПРОСЫ =====
 async function renderMyQuestions() {
-  const box = document.getElementById('myQuestionsList');
-  const all = await fetchQuestions();
-  const questions = all.filter(q => q.owner === userId);
+  const box = document.getElementById('myQuestionsList'); const all = await fetchQuestions(); const questions = all.filter(q => q.owner === userId);
   if (!questions.length) { box.innerHTML = '<div class="no-reviews">Вы ещё не задавали вопросов.</div>'; return; }
-  box.innerHTML = questions.map(q => `
-    <div class="mine-item ${q.urgent ? 'urgent' : ''}" data-mid="${q.id}">
-      <div class="review-head">
-        <span class="review-nick">${nickWithStatus(q.nick, q.status_emoji, q.online, q.custom_status)}</span>
-        <span class="review-bugs">${'🐛'.repeat(q.importance)}</span>
-      </div>
-      <div class="review-text">${escapeHtml(q.text)}</div>
-      ${q.urgent ? `<div class="urgent-badge">🔴 Очень срочный вопрос или предложение. Необходимо его закрыть</div>` : ''}
-      <div class="mine-edit-row">
-        <div class="bugs" data-edit-bugs="${q.id}">
-          ${[1,2,3,4,5].map(v => `<span class="bug ${v <= q.importance ? 'active' : ''}" data-value="${v}">🐛</span>`).join('')}
-        </div>
-      </div>
-      <div class="mine-edit-row">
-        <textarea class="form-textarea" data-edit-qtext="${q.id}" style="min-height:60px;">${escapeHtml(q.text)}</textarea>
-      </div>
-      <div class="mine-edit-row">
-        <button class="btn small" data-save-question="${q.id}">Сохранить</button>
-        <button class="btn small danger" data-del-question="${q.id}">Удалить</button>
-      </div>
-    </div>
-  `).join('');
-
-  box.querySelectorAll('[data-edit-bugs]').forEach(bugBox => {
-    bugBox.querySelectorAll('.bug').forEach(bug => {
-      bug.addEventListener('click', async () => {
-        playClick(); const val = parseInt(bug.dataset.value); const id = bugBox.dataset.editBugs;
-        const questions = await fetchQuestions(); const q = questions.find(x => x.id === id);
-        if (!q) return;
-        const data = { importance: val }; if (val < 5) data.urgent = false;
-        await updateQuestion(id, data);
-        await renderMyQuestions(); await renderQuestions();
-      });
-    });
-  });
-
-  box.querySelectorAll('[data-save-question]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      playClick(); const id = btn.dataset.saveQuestion;
-      const text = box.querySelector(`[data-edit-qtext="${id}"]`).value.trim();
-      if (!text) { alert('Текст не может быть пустым!'); return; }
-      await updateQuestion(id, { text });
-      await renderMyQuestions(); await renderQuestions();
-    });
-  });
-
-  box.querySelectorAll('[data-del-question]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      playClick(); if (!confirm('Удалить этот вопрос?')) return;
-      const id = btn.dataset.delQuestion;
-      await deleteQuestion(id);
-      await renderMyQuestions(); await renderQuestions();
-    });
-  });
+  box.innerHTML = questions.map(q => `<div class="mine-item ${q.urgent ? 'urgent' : ''}" data-mid="${q.id}"><div class="review-head"><span class="review-nick">${nickWithStatus(q.nick, q.status_emoji, q.online, q.custom_status)}</span><span class="review-bugs">${'🐛'.repeat(q.importance)}</span></div><div class="review-text">${escapeHtml(q.text)}</div>${q.urgent ? `<div class="urgent-badge">🔴 Очень срочный вопрос или предложение. Необходимо его закрыть</div>` : ''}<div class="mine-edit-row"><div class="bugs" data-edit-bugs="${q.id}">${[1,2,3,4,5].map(v => `<span class="bug ${v <= q.importance ? 'active' : ''}" data-value="${v}">🐛</span>`).join('')}</div></div><div class="mine-edit-row"><textarea class="form-textarea" data-edit-qtext="${q.id}" style="min-height:60px;">${escapeHtml(q.text)}</textarea></div><div class="mine-edit-row"><button class="btn small" data-save-question="${q.id}">Сохранить</button><button class="btn small danger" data-del-question="${q.id}">Удалить</button></div></div>`).join('');
+  box.querySelectorAll('[data-edit-bugs]').forEach(bugBox => bugBox.querySelectorAll('.bug').forEach(bug => bug.addEventListener('click', async () => { playClick(); const val = parseInt(bug.dataset.value); const id = bugBox.dataset.editBugs; const questions = await fetchQuestions(); const q = questions.find(x => x.id === id); if (!q) return; const data = { importance: val }; if (val < 5) data.urgent = false; await updateQuestion(id, data); await renderMyQuestions(); await renderQuestions(); })));
+  box.querySelectorAll('[data-save-question]').forEach(btn => btn.addEventListener('click', async () => { playClick(); const id = btn.dataset.saveQuestion; const text = box.querySelector(`[data-edit-qtext="${id}"]`).value.trim(); if (!text) { alert('Текст не может быть пустым!'); return; } await updateQuestion(id, { text }); await renderMyQuestions(); await renderQuestions(); }));
+  box.querySelectorAll('[data-del-question]').forEach(btn => btn.addEventListener('click', async () => { playClick(); if (!confirm('Удалить этот вопрос?')) return; const id = btn.dataset.delQuestion; await deleteQuestion(id); await renderMyQuestions(); await renderQuestions(); }));
 }
 
 // ===== ОТПРАВКА ОТЗЫВА =====
 document.getElementById('reviewSubmit')?.addEventListener('click', async () => {
-  playClick();
-  const text = document.getElementById('reviewText').value.trim();
+  playClick(); const text = document.getElementById('reviewText').value.trim();
   if (!text) { alert('Напишите отзыв, пожалуйста!'); return; }
   if (!reviewRating) { alert('Поставьте оценку от 1 до 6 звёзд!'); return; }
-
-  const nick = getProfileNick() || 'Гость';
-  const tempId = 'temp_' + Date.now();
+  const nick = getProfileNick() || 'Гость'; const tempId = 'temp_' + Date.now();
   const optimisticReview = { id: tempId, client_id: tempId, owner: userId, nick, rating: reviewRating, text, comments: [], date: Date.now() };
-  localReviews.unshift(optimisticReview);
-  saveLocalCache();
-  await renderReviews(); await renderMyReviews();
-
-  const ratingGiven = reviewRating;
-  document.getElementById('reviewText').value = '';
-  reviewRating = 0;
-  document.querySelectorAll('#reviewStars .star').forEach(s => s.classList.remove('active'));
-
+  localReviews.unshift(optimisticReview); saveLocalCache(); await renderReviews(); await renderMyReviews();
+  const ratingGiven = reviewRating; document.getElementById('reviewText').value = ''; reviewRating = 0; document.querySelectorAll('#reviewStars .star').forEach(s => s.classList.remove('active'));
   await saveReview({ client_id: tempId, owner: userId, nick, rating: ratingGiven, text, comments: [] });
-
-  if (ratingGiven >= 5) {
-    launchConfetti();
-    const banner = document.createElement('div');
-    banner.className = 'thanks-banner';
-    banner.innerHTML = `
-      <div class="thanks-main">🎉 Спасибо! Я очень рад, что вам всё понравилось! 🎉</div>
-      <div class="thanks-ps">p.s. послание от разработчика</div>
-    `;
-    document.querySelector('.section.reviews').appendChild(banner);
-    setTimeout(() => banner.remove(), 6000);
-  }
+  if (ratingGiven >= 5) { launchConfetti(); const banner = document.createElement('div'); banner.className = 'thanks-banner'; banner.innerHTML = `<div class="thanks-main">🎉 Спасибо! Я очень рад, что вам всё понравилось! 🎉</div><div class="thanks-ps">p.s. послание от разработчика</div>`; document.querySelector('.section.reviews').appendChild(banner); setTimeout(() => banner.remove(), 6000); }
 });
 
 // ===== СРОЧНЫЙ ВОПРОС =====
-let pendingQuestion = null;
-const modal = document.getElementById('confirmModal');
-
+let pendingQuestion = null; const modal = document.getElementById('confirmModal');
 document.getElementById('questionSubmit')?.addEventListener('click', () => {
-  playClick();
-  const text = document.getElementById('questionText').value.trim();
+  playClick(); const text = document.getElementById('questionText').value.trim();
   if (!text) { alert('Напишите вопрос или предложение!'); return; }
   if (!questionImportance) { alert('Выберите важность вопроса (жучки)!'); return; }
   const nick = getProfileNick() || 'Гость';
-
-  if (questionImportance === 5) {
-    pendingQuestion = { nick, text, importance: questionImportance };
-    modal.classList.add('show');
-  } else {
-    saveQuestion({ nick, text, importance: questionImportance, urgent: false });
-  }
+  if (questionImportance === 5) { pendingQuestion = { nick, text, importance: questionImportance }; modal.classList.add('show'); }
+  else saveQuestion({ nick, text, importance: questionImportance, urgent: false });
 });
-
-document.getElementById('confirmYes')?.addEventListener('click', () => {
-  playClick(); modal.classList.remove('show');
-  if (pendingQuestion) { saveQuestion({ ...pendingQuestion, urgent: true }); pendingQuestion = null; }
-});
-
-document.getElementById('confirmNo')?.addEventListener('click', () => {
-  playClick(); modal.classList.remove('show');
-  if (pendingQuestion) { saveQuestion({ ...pendingQuestion, urgent: false }); pendingQuestion = null; }
-});
-
+document.getElementById('confirmYes')?.addEventListener('click', () => { playClick(); modal.classList.remove('show'); if (pendingQuestion) { saveQuestion({ ...pendingQuestion, urgent: true }); pendingQuestion = null; } });
+document.getElementById('confirmNo')?.addEventListener('click', () => { playClick(); modal.classList.remove('show'); if (pendingQuestion) { saveQuestion({ ...pendingQuestion, urgent: false }); pendingQuestion = null; } });
 async function saveQuestion(q) {
-  const tempId = 'temp_' + Date.now();
-  const optimisticQuestion = { id: tempId, client_id: tempId, owner: userId, ...q, comments: [], date: Date.now() };
-  localQuestions.unshift(optimisticQuestion);
-  saveLocalCache();
-  await renderQuestions(); await renderMyQuestions();
-
-  document.getElementById('questionText').value = '';
-  questionImportance = 0;
-  document.querySelectorAll('#questionBugs .bug').forEach(b => b.classList.remove('active'));
-
+  const tempId = 'temp_' + Date.now(); const optimisticQuestion = { id: tempId, client_id: tempId, owner: userId, ...q, comments: [], date: Date.now() };
+  localQuestions.unshift(optimisticQuestion); saveLocalCache(); await renderQuestions(); await renderMyQuestions();
+  document.getElementById('questionText').value = ''; questionImportance = 0; document.querySelectorAll('#questionBugs .bug').forEach(b => b.classList.remove('active'));
   await saveQuestionRemote({ client_id: tempId, owner: userId, ...q, comments: [] });
 }
 
 // ===== КНОПКИ ОБНОВЛЕНИЯ =====
 document.getElementById('refreshBtn')?.addEventListener('click', async () => {
-  playClick(); const btn = document.getElementById('refreshBtn');
-  btn.textContent = '⏳ Обновление...'; btn.disabled = true;
-  await touchUser();
-  await renderStaff();
-  await renderReviews(); await renderQuestions(); await renderMyReviews(); await renderMyQuestions();
+  playClick(); const btn = document.getElementById('refreshBtn'); btn.textContent = '⏳ Обновление...'; btn.disabled = true;
+  await touchUser(); await renderStaff(); await renderReviews(); await renderQuestions(); await renderMyReviews(); await renderMyQuestions(); await renderLeaderboard();
   btn.textContent = '🔄 Обновить'; btn.disabled = false;
 });
 document.getElementById('refreshQuestionsBtn')?.addEventListener('click', async () => {
-  playClick(); const btn = document.getElementById('refreshQuestionsBtn');
-  btn.textContent = '⏳ Обновление...'; btn.disabled = true;
-  await touchUser();
-  await renderStaff();
-  await renderReviews(); await renderQuestions(); await renderMyReviews(); await renderMyQuestions();
+  playClick(); const btn = document.getElementById('refreshQuestionsBtn'); btn.textContent = '⏳ Обновление...'; btn.disabled = true;
+  await touchUser(); await renderStaff(); await renderReviews(); await renderQuestions(); await renderMyReviews(); await renderMyQuestions(); await renderLeaderboard();
   btn.textContent = '🔄 Обновить'; btn.disabled = false;
 });
 
-// ===== АДМИН: ГЛОБАЛЬНАЯ ТЕМА =====
+// ===== АДМИН: ТЕМА / ЭМОДЗИ =====
 document.getElementById('applyGlobalTheme')?.addEventListener('click', async () => {
-  playClick();
-  const theme = document.getElementById('globalThemeSelect').value;
-  try {
-    await fetch(`${WORKER_URL}/settings`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ global_theme: theme })
-    });
-    globalTheme = theme;
-    localStorage.removeItem('prgram_theme');
-    document.documentElement.setAttribute('data-theme', theme);
-    startEmojiRain(theme);
-    alert('Глобальная тема применена: ' + theme);
-  } catch (e) { alert('Ошибка'); }
+  playClick(); const theme = document.getElementById('globalThemeSelect').value;
+  try { await fetch(`${WORKER_URL}/settings`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ global_theme: theme }) }); globalTheme = theme; localStorage.removeItem('prgram_theme'); document.documentElement.setAttribute('data-theme', theme); startEmojiRain(theme); alert('Глобальная тема: ' + theme); } catch (e) { alert('Ошибка'); }
 });
-
 document.getElementById('saveCustomEmojis')?.addEventListener('click', async () => {
-  playClick();
-  const input = document.getElementById('customEmojisInput').value.trim();
-  const arr = input.split(',').map(s => s.trim()).filter(Boolean);
-  try {
-    await fetch(`${WORKER_URL}/settings`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ custom_emojis: JSON.stringify(arr) })
-    });
-    customEmojis = arr;
-    RAIN_SETS.custom = arr;
-    startEmojiRain(document.documentElement.getAttribute('data-theme') || globalTheme);
-    alert('Сохранено: ' + arr.length + ' эмодзи');
-  } catch (e) { alert('Ошибка'); }
+  playClick(); const input = document.getElementById('customEmojisInput').value.trim(); const arr = input.split(',').map(s => s.trim()).filter(Boolean);
+  try { await fetch(`${WORKER_URL}/settings`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ custom_emojis: JSON.stringify(arr) }) }); customEmojis = arr; RAIN_SETS.custom = arr; startEmojiRain(document.documentElement.getAttribute('data-theme') || globalTheme); alert('Сохранено: ' + arr.length); } catch (e) { alert('Ошибка'); }
 });
 
-// ===== АДМИН: ЗАГРУЗКА КАРТИНОК-ЭМОДЗИ =====
+// ===== АДМИН: КАРТИНКИ-ЭМОДЗИ =====
 let pendingImages = [];
-
-document.getElementById('uploadEmojiBtn')?.addEventListener('click', () => {
-  playClick();
-  document.getElementById('emojiFileInput').click();
-});
-
-document.getElementById('addMoreEmojiBtn')?.addEventListener('click', () => {
-  playClick();
-  document.getElementById('emojiFileInput').click();
-});
-
+document.getElementById('uploadEmojiBtn')?.addEventListener('click', () => { playClick(); document.getElementById('emojiFileInput').click(); });
+document.getElementById('addMoreEmojiBtn')?.addEventListener('click', () => { playClick(); document.getElementById('emojiFileInput').click(); });
 document.getElementById('emojiFileInput')?.addEventListener('change', (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
+  const file = e.target.files[0]; if (!file) return;
   const reader = new FileReader();
-  reader.onload = (ev) => {
-    const base64 = ev.target.result;
-    pendingImages.push(base64);
-    renderUploadedPreview();
-    document.getElementById('addMoreEmojiBtn').style.display = 'inline-block';
-    e.target.value = '';
-  };
+  reader.onload = (ev) => { const base64 = ev.target.result; pendingImages.push(base64); renderUploadedPreview(); document.getElementById('addMoreEmojiBtn').style.display = 'inline-block'; e.target.value = ''; };
   reader.readAsDataURL(file);
 });
-
 function renderUploadedPreview() {
-  const preview = document.getElementById('uploadedEmojisPreview');
-  if (!preview) return;
-  preview.innerHTML = pendingImages.map((src, i) => `
-    <div style="position:relative; display:inline-block;">
-      <img src="${src}" style="width:60px; height:60px; object-fit:contain; border-radius:8px; border:1px solid var(--border-strong);">
-      <button data-remove-img="${i}" style="position:absolute; top:-6px; right:-6px; width:20px; height:20px; border-radius:50%; background:#fb7185; color:#fff; border:none; cursor:pointer; font-size:0.8rem; line-height:1;">×</button>
-    </div>
-  `).join('');
-  preview.querySelectorAll('[data-remove-img]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const idx = parseInt(btn.dataset.removeImg);
-      pendingImages.splice(idx, 1);
-      renderUploadedPreview();
-    });
-  });
+  const preview = document.getElementById('uploadedEmojisPreview'); if (!preview) return;
+  preview.innerHTML = pendingImages.map((src, i) => `<div style="position:relative; display:inline-block;"><img src="${src}" style="width:60px; height:60px; object-fit:contain; border-radius:8px; border:1px solid var(--border-strong);"><button data-remove-img="${i}" style="position:absolute; top:-6px; right:-6px; width:20px; height:20px; border-radius:50%; background:#fb7185; color:#fff; border:none; cursor:pointer; font-size:0.8rem; line-height:1;">×</button></div>`).join('');
+  preview.querySelectorAll('[data-remove-img]').forEach(btn => btn.addEventListener('click', () => { const idx = parseInt(btn.dataset.removeImg); pendingImages.splice(idx, 1); renderUploadedPreview(); }));
+}
+document.getElementById('saveImageEmojis')?.addEventListener('click', async () => {
+  playClick(); if (!pendingImages.length) { alert('Загрузите хотя бы одну картинку'); return; }
+  try { await fetch(`${WORKER_URL}/settings`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uploaded_images: JSON.stringify(pendingImages) }) }); uploadedImages = [...pendingImages]; pendingImages = []; renderUploadedPreview(); startEmojiRain(document.documentElement.getAttribute('data-theme') || globalTheme); alert('Сохранено: ' + uploadedImages.length); } catch (e) { alert('Ошибка'); }
+});
+
+// ===== МОНЕТКИ / ЛИДЕРЫ =====
+async function fetchCoins(username) { try { const res = await fetch(`${WORKER_URL}/coins?username=${encodeURIComponent(username)}`, { cache: 'no-store' }); const data = await res.json(); return data.coins ?? 0; } catch (e) { return 0; } }
+async function addCoins(username, amount) {
+  try { const res = await fetch(`${WORKER_URL}/coins`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, amount }) }); const data = await res.json(); return data.coins ?? 0; } catch (e) { return 0; }
+}
+async function renderLeaderboard() {
+  const list = document.getElementById('leaderboardList'); if (!list) return;
+  try {
+    const res = await fetch(`${WORKER_URL}/leaderboard?t=${Date.now()}`, { cache: 'no-store' }); const data = await res.json(); const leaders = data.leaders || [];
+    if (!leaders.length) { list.innerHTML = '<div class="no-reviews">Пока никто не заработал монетки. Будь первым!</div>'; return; }
+    list.innerHTML = leaders.map(l => `<div class="leaderboard-item ${l.rank <= 3 ? 'top-' + l.rank : ''}"><span class="lb-rank">#${l.rank}</span><span class="lb-nick">@${escapeHtml(l.username)}</span><span class="lb-coins">🪙 ${l.coins}</span></div>`).join('');
+  } catch (e) {}
 }
 
-document.getElementById('saveImageEmojis')?.addEventListener('click', async () => {
-  playClick();
-  if (!pendingImages.length) { alert('Загрузите хотя бы одну картинку'); return; }
+// ===== УГАДАЙ ЧИСЛО =====
+let guessSecret = Math.floor(Math.random() * 100) + 1; let guessAttempts = 0; let guessActive = true;
+function resetGuessGame() { guessSecret = Math.floor(Math.random() * 100) + 1; guessAttempts = 0; guessActive = true; document.getElementById('guessResult').textContent = 'Новая игра! Загадано число 1-100.'; document.getElementById('guessInput').value = ''; }
+document.getElementById('guessBtn')?.addEventListener('click', async () => {
+  playClick(); if (!guessActive) { alert('Игра окончена. Нажми «Заново»'); return; }
+  const input = document.getElementById('guessInput'); const val = parseInt(input.value);
+  if (isNaN(val) || val < 1 || val > 100) { alert('Введи число 1-100'); return; }
+  guessAttempts++; const result = document.getElementById('guessResult');
+  if (val === guessSecret) {
+    guessActive = false; const reward = Math.max(1, 8 - guessAttempts); result.textContent = `🎉 Угадал с ${guessAttempts} попытки! +${reward} 🪙`;
+    const nick = getProfileNick().replace('@', ''); if (nick) { const coins = await addCoins(nick, reward); const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = coins; } renderLeaderboard();
+  } else if (guessAttempts >= 7) { guessActive = false; result.textContent = `😢 Попытки кончились. Было число ${guessSecret}.`; }
+  else result.textContent = val < guessSecret ? `⬆️ Больше (${guessAttempts}/7)` : `⬇️ Меньше (${guessAttempts}/7)`;
+  input.value = '';
+});
+document.getElementById('guessReset')?.addEventListener('click', () => { playClick(); resetGuessGame(); });
+
+// ===== КНБ =====
+document.querySelectorAll('[data-rps]').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    playClick(); const player = btn.dataset.rps; const choices = ['rock', 'paper', 'scissors']; const comp = choices[Math.floor(Math.random() * 3)];
+    const emoji = { rock: '✊', paper: '✋', scissors: '✌️' }; let res = '';
+    if (player === comp) res = '🤝 Ничья!';
+    else if ((player === 'rock' && comp === 'scissors') || (player === 'paper' && comp === 'rock') || (player === 'scissors' && comp === 'paper')) {
+      res = '🎉 Победа! +3 🪙'; const nick = getProfileNick().replace('@', '');
+      if (nick) { const coins = await addCoins(nick, 3); const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = coins; } renderLeaderboard();
+    } else res = '😢 Проигрыш';
+    document.getElementById('rpsResult').textContent = `Ты: ${emoji[player]} | Комп: ${emoji[comp]} — ${res}`;
+  });
+});
+
+// ===== КОСТИ =====
+document.getElementById('diceBtn')?.addEventListener('click', async () => {
+  playClick(); const bet = parseInt(document.getElementById('diceBet').value);
+  if (!bet || bet < 1) { alert('Введи ставку'); return; } const nick = getProfileNick().replace('@', ''); if (!nick) { alert('Войди в аккаунт'); return; }
   try {
-    await fetch(`${WORKER_URL}/settings`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ uploaded_images: JSON.stringify(pendingImages) })
-    });
-    uploadedImages = [...pendingImages];
-    pendingImages = [];
-    renderUploadedPreview();
-    startEmojiRain(document.documentElement.getAttribute('data-theme') || globalTheme);
-    alert('Сохранено: ' + uploadedImages.length + ' картинок');
+    const res = await fetch(`${WORKER_URL}/games/dice`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: nick, bet }) });
+    const data = await res.json(); if (data.error) { alert(data.error); return; }
+    document.getElementById('diceResult').textContent = `🎲 ${data.d1} + ${data.d2} = ${data.sum} — ${data.win ? '🎉 Победа! +' + data.payout + ' 🪙' : '😢 Проигрыш'}`;
+    const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = data.coins; renderLeaderboard();
+  } catch (e) { alert('Ошибка'); }
+});
+
+// ===== РУЛЕТКА =====
+document.getElementById('rouletteChoice')?.addEventListener('change', (e) => { const numInput = document.getElementById('rouletteNumber'); if (numInput) numInput.style.display = e.target.value === 'number' ? 'block' : 'none'; });
+document.getElementById('rouletteBtn')?.addEventListener('click', async () => {
+  playClick(); const bet = parseInt(document.getElementById('rouletteBet').value); const choice = document.getElementById('rouletteChoice').value; const number = document.getElementById('rouletteNumber').value;
+  if (!bet || bet < 1) { alert('Введи ставку'); return; } const nick = getProfileNick().replace('@', ''); if (!nick) { alert('Войди в аккаунт'); return; }
+  try {
+    const res = await fetch(`${WORKER_URL}/games/roulette`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: nick, bet, choice, number }) });
+    const data = await res.json(); if (data.error) { alert(data.error); return; }
+    const color = data.number === 0 ? '🟢' : data.isRed ? '🔴' : '⚫';
+    document.getElementById('rouletteResult').textContent = `🎡 Выпало ${data.number} ${color} — ${data.win ? '🎉 Победа! +' + data.payout + ' 🪙' : '😢 Проигрыш'}`;
+    const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = data.coins; renderLeaderboard();
+  } catch (e) { alert('Ошибка'); }
+});
+
+// ===== БЛЭКДЖЕК =====
+document.getElementById('bjBtn')?.addEventListener('click', async () => {
+  playClick(); const bet = parseInt(document.getElementById('bjBet').value);
+  if (!bet || bet < 1) { alert('Введи ставку'); return; } const nick = getProfileNick().replace('@', ''); if (!nick) { alert('Войди в аккаунт'); return; }
+  try {
+    const res = await fetch(`${WORKER_URL}/games/blackjack`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: nick, bet }) });
+    const data = await res.json(); if (data.error) { alert(data.error); return; }
+    const status = data.win === true ? '🎉 Победа! +' + data.payout + ' 🪙' : data.win === false ? '😢 Проигрыш' : '🤝 Ничья';
+    document.getElementById('bjResult').textContent = `🃏 Ты: ${data.player} | Дилер: ${data.dealer} — ${status}`;
+    const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = data.coins; renderLeaderboard();
   } catch (e) { alert('Ошибка'); }
 });
 
@@ -1194,33 +632,17 @@ document.getElementById('saveImageEmojis')?.addEventListener('click', async () =
   renderMyReviews();
   renderMyQuestions();
   updateAdminStats();
+  renderLeaderboard();
 
-  // Обработчики, которым нужен DOM
   const themeBtn = document.getElementById('themeBtn');
-  if (themeBtn) {
-    themeBtn.addEventListener('click', () => {
-      playClick();
-      const current = localStorage.getItem('prgram_theme') || 'dark';
-      const next = current === 'dark' ? 'light' : 'dark';
-      applyUserTheme(next);
-    });
-  }
+  if (themeBtn) themeBtn.addEventListener('click', () => { playClick(); const current = localStorage.getItem('prgram_theme') || 'dark'; applyUserTheme(current === 'dark' ? 'light' : 'dark'); });
 
-  // Чекбокс дождя — моментальное применение
   const rainToggle = document.getElementById('rainToggle');
-  if (rainToggle) {
-    rainToggle.addEventListener('change', (e) => {
-      const disabled = !e.target.checked;
-      localStorage.setItem('prgram_rain_disabled', disabled ? 'true' : 'false');
-      if (disabled) {
-        if (rainInterval) clearInterval(rainInterval);
-        const c = ensureRainContainer();
-        c.innerHTML = '';
-      } else {
-        startEmojiRain(document.documentElement.getAttribute('data-theme') || globalTheme);
-      }
-    });
-  }
+  if (rainToggle) rainToggle.addEventListener('change', (e) => {
+    const disabled = !e.target.checked; localStorage.setItem('prgram_rain_disabled', disabled ? 'true' : 'false');
+    if (disabled) { if (rainInterval) clearInterval(rainInterval); const c = ensureRainContainer(); c.innerHTML = ''; }
+    else startEmojiRain(document.documentElement.getAttribute('data-theme') || globalTheme);
+  });
 })();
 
 if (localStorage.getItem('prgram_logged_in') === 'true' && getProfileNick() === '@Programvlast') {
