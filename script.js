@@ -250,13 +250,16 @@ document.getElementById('resetCoinsBtn')?.addEventListener('click', async () => 
       body: JSON.stringify({ username: nick })
     });
     const data = await res.json();
+    console.log('reset response:', data);
     if (data.ok) {
       const pc = document.getElementById('profileCoins');
       if (pc) pc.textContent = '0';
       renderLeaderboard();
       alert('Монеты аннулированы 🗑️');
+    } else {
+      alert('Ошибка: ' + (data.error || 'unknown'));
     }
-  } catch (e) { alert('Ошибка'); }
+  } catch (e) { alert('Ошибка соединения'); }
 });
 
 // ===== ВХОД =====
@@ -340,8 +343,19 @@ document.querySelectorAll('.rank-header').forEach(header => { header.addEventLis
 
 // ===== ПОИСК =====
 document.getElementById('search')?.addEventListener('input', (e) => {
-  const query = e.target.value.toLowerCase();
-  document.querySelectorAll('.rank-card').forEach(card => { const text = card.textContent.toLowerCase() + ' ' + (card.dataset.search || ''); card.style.display = text.includes(query) ? 'block' : 'none'; });
+  const query = e.target.value.toLowerCase().trim();
+  document.querySelectorAll('.rank-card').forEach(card => {
+    const text = card.textContent.toLowerCase() + ' ' + (card.dataset.search || '');
+    const match = !query || text.includes(query);
+    card.style.display = match ? 'block' : 'none';
+    if (match && query) card.classList.add('open');
+    if (!query) card.classList.remove('open');
+  });
+  document.querySelectorAll('.rank-body li').forEach(li => {
+    if (!query) { li.style.background = ''; return; }
+    const hit = li.textContent.toLowerCase().includes(query);
+    li.style.background = hit ? 'rgba(108,140,255,0.15)' : '';
+  });
 });
 
 // ===== ЗВЁЗДЫ =====
