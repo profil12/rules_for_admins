@@ -604,17 +604,110 @@ document.getElementById('guessBtn')?.addEventListener('click', async () => {
 });
 document.getElementById('guessReset')?.addEventListener('click', () => { playClick(); resetGuessGame(); });
 
-// ===== КНБ =====
+// ===== КНБ С ТАЙМЕРОМ =====
+let rpsActive = false;
+let rpsTimer = null;
+let rpsCountdown = 4;
+let rpsInterval = null;
+let rpsPlayerChoice = null;
+
+function rpsPlaySound(win) {
+  playClick();
+}
+
+function startRpsRound() {
+  if (rpsActive) return;
+  rpsActive = true;
+  rpsPlayerChoice = null;
+  rpsCountdown = 4;
+
+  const resultEl = document.getElementById('rpsResult');
+  const timerEl = document.getElementById('rpsTimer');
+  if (resultEl) resultEl.textContent = '';
+  if (timerEl) {
+    timerEl.textContent = `⏱️ Выбери: ${rpsCountdown} с`;
+    timerEl.classList.remove('warning');
+  }
+
+  rpsInterval = setInterval(() => {
+    rpsCountdown--;
+    if (timerEl) {
+      timerEl.textContent = `⏱️ Осталось: ${rpsCountdown} с`;
+      if (rpsCountdown <= 2) timerEl.classList.add('warning');
+    }
+    if (rpsCountdown <= 0) {
+      clearInterval(rpsInterval);
+      if (!rpsPlayerChoice) {
+        if (resultEl) resultEl.textContent = '💀 Время вышло! Автоматическое поражение.';
+        rpsActive = false;
+        if (timerEl) { timerEl.textContent = ''; timerEl.classList.remove('warning'); }
+      }
+    }
+  }, 1000);
+
+  // Таймер на случай, если игрок не выберет
+  rpsTimer = setTimeout(() => {
+    if (rpsActive && !rpsPlayerChoice) {
+      clearInterval(rpsInterval);
+      if (resultEl) resultEl.textContent = '💀 Время вышло! Автоматическое поражение.';
+      rpsActive = false;
+      if (timerEl) { timerEl.textContent = ''; timerEl.classList.remove('warning'); }
+    }
+  }, 4000);
+}
+
+async function rpsChoose(player) {
+  if (!rpsActive) return;
+  if (rpsPlayerChoice) return;
+  rpsPlayerChoice = player;
+  clearInterval(rpsInterval);
+  clearTimeout(rpsTimer);
+
+  const choices = ['rock', 'paper', 'scissors'];
+  const comp = choices[Math.floor(Math.random() * 3)];
+  const emoji = { rock: '✊', paper: '✋', scissors: '✌️' };
+  let res = '';
+  let win = false;
+
+  if (player === comp) {
+    res = '🤝 Ничья!';
+  } else if ((player === 'rock' && comp === 'scissors') || (player === 'paper' && comp === 'rock') || (player === 'scissors' && comp === 'paper')) {
+    res = '🎉 Победа! +3 🪙';
+    win = true;
+  } else {
+    res = '😢 Проигрыш';
+  }
+
+  const resultEl = document.getElementById('rpsResult');
+  if (resultEl) resultEl.textContent = `Ты: ${emoji[player]} | Комп: ${emoji[comp]} — ${res}`;
+  const timerEl = document.getElementById('rpsTimer');
+  if (timerEl) { timerEl.textContent = ''; timerEl.classList.remove('warning'); }
+
+  if (win) {
+    const nick = getProfileNick().replace('@', '');
+    if (nick) {
+      const coins = await addCoins(nick, 3);
+      const pc = document.getElementById('profileCoins');
+      if (pc) pc.textContent = coins;
+    }
+    renderLeaderboard();
+  }
+
+  rpsActive = false;
+  rpsPlayerChoice = null;
+}
+
+document.getElementById('rpsStartBtn')?.addEventListener('click', () => {
+  playClick();
+  if (rpsActive) return;
+  startRpsRound();
+});
+
 document.querySelectorAll('[data-rps]').forEach(btn => {
-  btn.addEventListener('click', async () => {
-    playClick(); const player = btn.dataset.rps; const choices = ['rock', 'paper', 'scissors']; const comp = choices[Math.floor(Math.random() * 3)];
-    const emoji = { rock: '✊', paper: '✋', scissors: '✌️' }; let res = '';
-    if (player === comp) res = '🤝 Ничья!';
-    else if ((player === 'rock' && comp === 'scissors') || (player === 'paper' && comp === 'rock') || (player === 'scissors' && comp === 'paper')) {
-      res = '🎉 Победа! +3 🪙'; const nick = getProfileNick().replace('@', '');
-      if (nick) { const coins = await addCoins(nick, 3); const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = coins; } renderLeaderboard();
-    } else res = '😢 Проигрыш';
-    document.getElementById('rpsResult').textContent = `Ты: ${emoji[player]} | Комп: ${emoji[comp]} — ${res}`;
+  btn.addEventListener('click', () => {
+    if (!rpsActive) { alert('Сначала нажми «Играть»'); return; }
+    playClick();
+    rpsChoose(btn.dataset.rps);
   });
 });
 
@@ -645,17 +738,200 @@ document.getElementById('rouletteBtn')?.addEventListener('click', async () => {
 });
 
 // ===== БЛЭКДЖЕК =====
-document.getElementById('bjBtn')?.addEventListener('click', async () => {
-  playClick(); const bet = parseInt(document.getElementById('bjBet').value);
-  if (!bet || bet < 1) { alert('Введи ставку'); return; } const nick = getProfileNick().replace('@', ''); if (!nick) { alert('Войди в аккаунт'); return; }
+let bjState = null;
+
+const BJ_SUITS = ['♠','♥','♦','♣'];
+const BJ_VALUES = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+
+function bjNewDeck() {
+  const deck = [];
+  for (const s of BJ_SUITS) {
+    for (const v of BJ_VALUES) {
+      deck.push({ value: v, suit: s });
+    }
+  }
+  // Перемешиваем
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+function bjCardValue(card) {
+  if (card.value === 'A') return 11;
+  if (['J','Q','K'].includes(card.value)) return 10;
+  return parseInt(card.value);
+}
+
+function bjHandTotal(hand) {
+  let total = 0;
+  let aces = 0;
+  for (const c of hand) {
+    total += bjCardValue(c);
+    if (c.value === 'A') aces++;
+  }
+  while (total > 21 && aces > 0) {
+    total -= 10;
+    aces--;
+  }
+  return total;
+}
+
+function bjRender() {
+  if (!bjState) return;
+  const table = document.getElementById('bjTable');
+  if (!table) return;
+
+  const playerCards = bjState.player.map(c => {
+    const red = ['♥','♦'].includes(c.suit);
+    return `<div class="bj-card ${red ? 'red' : ''}">${c.value}<span style="font-size:0.75rem;">${c.suit}</span></div>`;
+  }).join('');
+
+  const dealerCards = bjState.dealer.map((c, i) => {
+    const red = ['♥','♦'].includes(c.suit);
+    if (i === 1 && !bjState.dealerRevealed) {
+      return `<div class="bj-card back">🂠</div>`;
+    }
+    return `<div class="bj-card ${red ? 'red' : ''}">${c.value}<span style="font-size:0.75rem;">${c.suit}</span></div>`;
+  }).join('');
+
+  const playerTotal = bjHandTotal(bjState.player);
+  const dealerTotal = bjState.dealerRevealed ? bjHandTotal(bjState.dealer) : '?';
+
+  table.innerHTML = `
+    <div class="bj-hand">
+      <span class="bj-label">🃏 Ты:</span>
+      <div class="bj-cards">${playerCards}</div>
+      <span class="bj-total">${playerTotal}</span>
+    </div>
+    <div class="bj-hand">
+      <span class="bj-label">🎩 Дилер:</span>
+      <div class="bj-cards">${dealerCards}</div>
+      <span class="bj-total">${dealerTotal}</span>
+    </div>
+  `;
+}
+
+function bjUpdateButtons() {
+  const actions = document.getElementById('bjActions');
+  if (!actions) return;
+  if (!bjState || bjState.finished) {
+    actions.innerHTML = `<button class="btn small" id="bjBtn">🃏 Начать игру</button>`;
+    document.getElementById('bjBtn')?.addEventListener('click', bjStart);
+  } else {
+    actions.innerHTML = `
+      <button class="btn small" id="bjHit">🃏 Ещё карту</button>
+      <button class="btn small danger" id="bjStand">✋ Хватит</button>
+    `;
+    document.getElementById('bjHit')?.addEventListener('click', bjHit);
+    document.getElementById('bjStand')?.addEventListener('click', bjStand);
+  }
+}
+
+async function bjStart() {
+  playClick();
+  const bet = parseInt(document.getElementById('bjBet').value);
+  if (!bet || bet < 1) { alert('Введи ставку'); return; }
+  const nick = getProfileNick().replace('@', '');
+  if (!nick) { alert('Войди в аккаунт'); return; }
+
+  // Проверяем баланс через /coins
+  const coins = await fetchCoins(nick);
+  if (bet > coins) { alert('Недостаточно монет!'); return; }
+
+  bjState = {
+    bet,
+    nick,
+    deck: bjNewDeck(),
+    player: [],
+    dealer: [],
+    finished: false,
+    dealerRevealed: false,
+  };
+
+  // Раздаём по 2 карты
+  bjState.player.push(bjState.deck.pop(), bjState.deck.pop());
+  bjState.dealer.push(bjState.deck.pop(), bjState.deck.pop());
+
+  bjRender();
+  bjUpdateButtons();
+
+  // Проверка блэкджека с двух карт
+  if (bjHandTotal(bjState.player) === 21) {
+    bjStand();
+  }
+}
+
+async function bjHit() {
+  playClick();
+  if (!bjState || bjState.finished) return;
+  bjState.player.push(bjState.deck.pop());
+  bjRender();
+  if (bjHandTotal(bjState.player) > 21) {
+    await bjFinish(false, '😢 Перебор! Проигрыш');
+  }
+}
+
+async function bjStand() {
+  playClick();
+  if (!bjState || bjState.finished) return;
+  bjState.dealerRevealed = true;
+  bjRender();
+
+  // Дилер добирает до 17
+  while (bjHandTotal(bjState.dealer) < 17) {
+    bjState.dealer.push(bjState.deck.pop());
+    bjRender();
+    await new Promise(r => setTimeout(r, 500));
+  }
+
+  const playerTotal = bjHandTotal(bjState.player);
+  const dealerTotal = bjHandTotal(bjState.dealer);
+
+  if (dealerTotal > 21) {
+    await bjFinish(true, `🎉 Дилер перебрал (${dealerTotal})! Победа!`);
+  } else if (playerTotal > dealerTotal) {
+    await bjFinish(true, `🎉 Ты победил (${playerTotal} vs ${dealerTotal})!`);
+  } else if (playerTotal < dealerTotal) {
+    await bjFinish(false, `😢 Дилер победил (${dealerTotal} vs ${playerTotal})`);
+  } else {
+    await bjFinish(null, `🤝 Ничья (${playerTotal})`);
+  }
+}
+
+async function bjFinish(win, message) {
+  if (!bjState || bjState.finished) return;
+  bjState.finished = true;
+  bjState.dealerRevealed = true;
+  bjRender();
+
+  const resultEl = document.getElementById('bjResult');
+  if (resultEl) resultEl.textContent = message;
+
+  // Обновляем монеты через /coins
+  const coins = await fetchCoins(bjState.nick);
+  let newCoins = coins;
+  if (win === true) {
+    newCoins = coins + bjState.bet;
+  } else if (win === false) {
+    newCoins = coins - bjState.bet;
+  }
+  // Обновляем в D1
   try {
-    const res = await fetch(`${WORKER_URL}/games/blackjack`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: nick, bet }) });
-    const data = await res.json(); if (data.error) { alert(data.error); return; }
-    const status = data.win === true ? '🎉 Победа! +' + data.payout + ' 🪙' : data.win === false ? '😢 Проигрыш' : '🤝 Ничья';
-    document.getElementById('bjResult').textContent = `🃏 Ты: ${data.player} | Дилер: ${data.dealer} — ${status}`;
-    const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = data.coins; renderLeaderboard();
-  } catch (e) { alert('Ошибка'); }
-});
+    await fetch(`${WORKER_URL}/coins`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: bjState.nick, amount: win === true ? bjState.bet : win === false ? -bjState.bet : 0 })
+    });
+  } catch (e) {}
+
+  const pc = document.getElementById('profileCoins');
+  if (pc) pc.textContent = newCoins;
+  renderLeaderboard();
+  bjUpdateButtons();
+}
+
+document.getElementById('bjBtn')?.addEventListener('click', bjStart);
 
 // ===== ИНИЦИАЛИЗАЦИЯ =====
 (async () => {
