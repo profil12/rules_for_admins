@@ -238,6 +238,27 @@ document.getElementById('profileSave')?.addEventListener('click', async () => {
   profileModal.classList.remove('show'); await renderStaff(); renderReviews(); renderQuestions(); renderMyReviews(); renderMyQuestions();
 });
 
+// ===== КНОПКА АННУЛИРОВАТЬ МОНЕТЫ =====
+document.getElementById('resetCoinsBtn')?.addEventListener('click', async () => {
+  playClick();
+  if (!confirm('Аннулировать все ваши монеты? Это действие нельзя отменить.')) return;
+  const nick = getProfileNick().replace('@', '');
+  if (!nick) { alert('Войди в аккаунт'); return; }
+  try {
+    const res = await fetch(`${WORKER_URL}/coins/reset`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: nick })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      const pc = document.getElementById('profileCoins');
+      if (pc) pc.textContent = '0';
+      renderLeaderboard();
+      alert('Монеты аннулированы 🗑️');
+    }
+  } catch (e) { alert('Ошибка'); }
+});
+
 // ===== ВХОД =====
 let loginPoll = null;
 document.getElementById('loginSubmit')?.addEventListener('click', async () => {
