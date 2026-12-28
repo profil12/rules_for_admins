@@ -44,6 +44,7 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body {
   font-family: 'Segoe UI', system-ui, sans-serif;
+  font-weight: 600;
   background: var(--bg-gradient), var(--bg);
   color: var(--text);
   line-height: 1.6;
@@ -53,20 +54,25 @@ body {
 }
 .container { max-width: 1200px; margin: 0 auto; padding-top: 70px; }
 
-body, h1, h2, h3, h4, p, span, div, a, li, label, button {
-  text-shadow: 0 0 8px var(--accent), 0 0 16px var(--accent);
-}
 h1, h2, h3 {
-  text-shadow: 0 0 12px var(--accent), 0 0 24px var(--accent), 0 0 40px var(--accent);
+  text-shadow: 0 0 6px color-mix(in srgb, var(--accent) 60%, transparent),
+               0 0 12px color-mix(in srgb, var(--accent) 30%, transparent);
+  font-weight: 800;
 }
-.status-tag, .online-text, .custom-status {
-  text-shadow: 0 0 6px currentColor, 0 0 12px currentColor;
+p, span, div, a, li, label {
+  text-shadow: 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
+  font-weight: 600;
 }
 button, .btn {
-  text-shadow: 0 0 6px rgba(255,255,255,0.5);
+  text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+  font-weight: 700;
 }
 input, textarea, select {
   text-shadow: none;
+  font-weight: 600;
+}
+.status-tag, .online-text, .custom-status {
+  text-shadow: 0 0 3px currentColor;
 }
 
 .topbar {
@@ -89,7 +95,7 @@ input, textarea, select {
 .burger.open span:nth-child(1) { transform: translateY(8px) rotate(45deg); }
 .burger.open span:nth-child(2) { opacity: 0; }
 .burger.open span:nth-child(3) { transform: translateY(-8px) rotate(-45deg); }
-.topbar-title { font-weight: 700; font-size: 1.05rem; background: linear-gradient(90deg, #6c8cff, #a78bfa, #f472b6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.topbar-title { font-weight: 800; font-size: 1.05rem; background: linear-gradient(90deg, #6c8cff, #a78bfa, #f472b6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
 .profile-btn {
   padding: 8px 16px; background: linear-gradient(135deg, rgba(108,140,255,0.9), rgba(167,139,250,0.9));
   border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; color: #fff; font-weight: 700; font-size: 0.85rem;
@@ -101,8 +107,8 @@ input, textarea, select {
 .drawer-overlay.show { opacity: 1; pointer-events: auto; }
 .drawer { position: fixed; top: 0; left: 0; bottom: 0; width: 280px; background: var(--surface-solid); border-right: 1px solid var(--border-strong); transform: translateX(-100%); transition: transform 0.35s ease; z-index: 1560; padding: 24px 0; overflow-y: auto; }
 .drawer.open { transform: translateX(0); }
-.drawer-head { padding: 0 24px 20px; border-bottom: 1px solid var(--border); font-weight: 700; font-size: 1.1rem; background: linear-gradient(90deg, #6c8cff, #a78bfa, #f472b6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-.drawer a { display: block; padding: 12px 24px; color: var(--text-dim); text-decoration: none; font-size: 0.95rem; transition: background 0.2s, color 0.2s, padding-left 0.2s; }
+.drawer-head { padding: 0 24px 20px; border-bottom: 1px solid var(--border); font-weight: 800; font-size: 1.1rem; background: linear-gradient(90deg, #6c8cff, #a78bfa, #f472b6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.drawer a { display: block; padding: 12px 24px; color: var(--text-dim); text-decoration: none; font-size: 0.95rem; transition: background 0.2s, color 0.2s, padding-left 0.2s; font-weight: 600; }
 .drawer a:hover { background: rgba(108,140,255,0.1); color: var(--text); padding-left: 30px; }
 .drawer .drawer-sep { height: 1px; background: var(--border); margin: 10px 0; }
 
@@ -122,7 +128,7 @@ input, textarea, select {
 header { text-align: center; padding: 70px 20px 60px; background: linear-gradient(135deg, var(--surface), var(--surface-solid)); backdrop-filter: blur(20px); border-radius: 28px; margin-bottom: 30px; border: 1px solid var(--border-strong); box-shadow: 0 0 100px rgba(108,140,255,0.25); position: relative; overflow: hidden; }
 header h1 { font-size: 3.2rem; background: linear-gradient(90deg, #6c8cff, #a78bfa, #f472b6, #6c8cff); background-size: 300% 100%; -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 8px; animation: shimmer 4s ease-in-out infinite; }
 @keyframes shimmer { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
-.subtitle { color: var(--accent2); font-size: 1.15rem; font-weight: 600; margin-bottom: 16px; letter-spacing: 3px; text-transform: uppercase; }
+.subtitle { color: var(--accent2); font-size: 1.15rem; font-weight: 700; margin-bottom: 16px; letter-spacing: 3px; text-transform: uppercase; }
 .community-desc { color: var(--text-dim); font-size: 1rem; max-width: 800px; margin: 0 auto; line-height: 1.8; }
 
 .search-box { width: 100%; padding: 16px 24px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 14px; color: var(--text); font-size: 1rem; margin-bottom: 30px; outline: none; }
@@ -189,7 +195,6 @@ header h1 { font-size: 3.2rem; background: linear-gradient(90deg, #6c8cff, #a78b
 .btn.ghost { background: transparent; border: 1px solid var(--border-strong); color: var(--text-dim); box-shadow: none; }
 .btn.comments-btn { background: rgba(108,140,255,0.12); border: 1px solid var(--border-strong); color: var(--accent2); margin-top: 10px; }
 
-/* ===== УЛУЧШЕННЫЕ МИНИ-ИГРЫ ===== */
 .games-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
 .game-card {
   position: relative; overflow: hidden;
@@ -216,6 +221,7 @@ header h1 { font-size: 3.2rem; background: linear-gradient(90deg, #6c8cff, #a78b
   background-size: 200% 100%;
   -webkit-background-clip: text; -webkit-text-fill-color: transparent;
   animation: shimmer 3s ease-in-out infinite;
+  font-weight: 800;
 }
 .game-card p { color: var(--text-dim); font-size: 0.88rem; margin-bottom: 14px; }
 .game-area { display: flex; flex-direction: column; gap: 10px; }
@@ -228,7 +234,7 @@ header h1 { font-size: 3.2rem; background: linear-gradient(90deg, #6c8cff, #a78b
   border-radius: 10px;
   font-weight: 700;
   min-height: 44px;
-  text-shadow: 0 0 10px var(--accent);
+  text-shadow: 0 0 5px color-mix(in srgb, var(--accent) 50%, transparent);
   animation: resultPop 0.3s ease;
 }
 @keyframes resultPop { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
