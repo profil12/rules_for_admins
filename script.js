@@ -50,28 +50,28 @@ async function loadGlobalSettings() {
     uploadedImages = settings.uploaded_images ? JSON.parse(settings.uploaded_images) : [];
     if (customEmojis.length) RAIN_SETS.custom = customEmojis;
 
-    // ПРИОРИТЕТ: глобальная (если не dark/light) → персональная → dark
+    // Логика: userTheme === 'light' → светлая. Иначе → глобальная (если не dark/light) → dark
     const userTheme = localStorage.getItem('prgram_theme');
-    let effectiveTheme = globalTheme || 'dark';
-    if (globalTheme === 'dark' || globalTheme === 'light') {
-      // Если глобальная — дефолтная, применяем персональную
-      effectiveTheme = userTheme || globalTheme;
+    let effectiveTheme;
+    if (userTheme === 'light') {
+      effectiveTheme = 'light';
+    } else if (globalTheme && globalTheme !== 'dark' && globalTheme !== 'light') {
+      effectiveTheme = globalTheme;
+    } else {
+      effectiveTheme = userTheme || 'dark';
     }
-    // Если глобальная — праздничная/неон — она важнее
 
     document.documentElement.setAttribute('data-theme', effectiveTheme);
 
     const btn = document.getElementById('themeBtn');
-    if (btn) btn.textContent = (effectiveTheme === 'dark' || effectiveTheme === 'light') ? '🌙' : '✨';
+    if (btn) btn.textContent = effectiveTheme === 'dark' ? '🌙' : '☀️';
 
-    // Дождь — если не отключён
     const rainDisabled = localStorage.getItem('prgram_rain_disabled') === 'true';
-    if (!rainDisabled) {
-      startEmojiRain(effectiveTheme);
-    } else {
+    if (!rainDisabled) startEmojiRain(effectiveTheme);
+    else {
       if (rainInterval) clearInterval(rainInterval);
-      const container = ensureRainContainer();
-      container.innerHTML = '';
+      const c = ensureRainContainer();
+      c.innerHTML = '';
     }
   } catch (e) { console.error('Settings load error:', e); }
 }
@@ -154,9 +154,6 @@ function createClickEffect(x, y, content, isImage) {
   if (isImage) {
     const img = document.createElement('img');
     img.src = content;
-    img.style.width = '60px';
-    img.style.height = '60px';
-    img.style.objectFit = 'contain';
     fx.appendChild(img);
   } else {
     fx.textContent = content;
@@ -285,14 +282,19 @@ async function renderStaff() {
 // ===== ТЕМА ПОЛЬЗОВАТЕЛЯ =====
 function applyUserTheme(theme) {
   localStorage.setItem('prgram_theme', theme);
-  let effective = theme;
-  // Если глобальная не дефолтная (праздничная) — она важнее
-  if (globalTheme && globalTheme !== 'dark' && globalTheme !== 'light') {
+
+  let effective;
+  if (theme === 'light') {
+    effective = 'light';
+  } else if (globalTheme && globalTheme !== 'dark' && globalTheme !== 'light') {
     effective = globalTheme;
+  } else {
+    effective = 'dark';
   }
+
   document.documentElement.setAttribute('data-theme', effective);
   const btn = document.getElementById('themeBtn');
-  if (btn) btn.textContent = (theme === 'dark') ? '🌙' : '☀️';
+  if (btn) btn.textContent = theme === 'dark' ? '🌙' : '☀️';
   startEmojiRain(effective);
 }
 
@@ -380,16 +382,16 @@ document.getElementById('profileSave')?.addEventListener('click', async () => {
   const nick = getProfileNick();
   const info = getAdminInfo(nick);
 
-  // Дождь
   const rainToggle = document.getElementById('rainToggle');
   if (rainToggle) {
-    localStorage.setItem('prgram_rain_disabled', rainToggle.checked ? 'false' : 'true');
-    if (rainToggle.checked) {
-      startEmojiRain(document.documentElement.getAttribute('data-theme') || globalTheme);
-    } else {
+    const disabled = !rainToggle.checked;
+    localStorage.setItem('prgram_rain_disabled', disabled ? 'true' : 'false');
+    if (disabled) {
       if (rainInterval) clearInterval(rainInterval);
-      const container = ensureRainContainer();
-      container.innerHTML = '';
+      const c = ensureRainContainer();
+      c.innerHTML = '';
+    } else {
+      startEmojiRain(document.documentElement.getAttribute('data-theme') || globalTheme);
     }
   }
 
