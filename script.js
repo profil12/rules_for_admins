@@ -859,13 +859,19 @@ async function bjFinish(win, message) {
   if (!bjState || bjState.finished) return;
   bjState.finished = true; bjState.dealerRevealed = true; bjRender();
   const resultEl = document.getElementById('bjResult'); if (resultEl) resultEl.textContent = message;
-  if (win === true) {
-    const newCoins = await addCoins(bjState.nick, bjState.bet * 2);
-    const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = newCoins;
-  } else if (win === null) {
-    const newCoins = await addCoins(bjState.nick, bjState.bet);
-    const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = newCoins;
-  }
+
+  const result = win === true ? 'win' : win === null ? 'draw' : 'lose';
+  try {
+    const res = await fetch(`${WORKER_URL}/games/blackjack/payout`, {
+      method: 'POST', headers: getAuthHeaders(),
+      body: JSON.stringify({ bet: bjState.bet, result })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = data.coins;
+    }
+  } catch (e) {}
+
   renderLeaderboard(); bjUpdateButtons();
 }
 
