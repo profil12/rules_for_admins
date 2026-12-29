@@ -46,8 +46,8 @@ async function loadGlobalSettings() {
     const data = await res.json();
     const settings = data.settings || {};
     globalTheme = settings.global_theme || 'dark';
-    customEmojis = settings.custom_emojis ? JSON.parse(settings.custom_emojis) : [];
-    uploadedImages = settings.uploaded_images ? JSON.parse(settings.uploaded_images) : [];
+    try { customEmojis = settings.custom_emojis ? JSON.parse(settings.custom_emojis) : []; } catch { customEmojis = []; }
+    try { uploadedImages = settings.uploaded_images ? JSON.parse(settings.uploaded_images) : []; } catch { uploadedImages = []; }
     if (customEmojis.length) RAIN_SETS.custom = customEmojis;
 
     const userTheme = localStorage.getItem('prgram_theme');
@@ -123,6 +123,8 @@ function createClickEffect(x, y, content, isImage) {
   if (isImage) {
     const img = document.createElement('img');
     img.src = content;
+    img.style.width = '40px';
+    img.style.height = '40px';
     fx.appendChild(img);
   } else fx.textContent = content;
   fx.style.left = x + 'px';
@@ -145,6 +147,17 @@ function getProfileNick() { return localStorage.getItem('prgram_nick') || ''; }
 function setProfileNick(n) { localStorage.setItem('prgram_nick', n); }
 function updateProfileDisplay() { const n = getProfileNick(); const el = document.getElementById('profileNickDisplay'); if (el) el.textContent = n ? '(' + n + ')' : ''; }
 updateProfileDisplay();
+
+// ===== АВТОРИЗАЦИЯ (заголовки для воркера) =====
+function getAuthHeaders() {
+  const username = getProfileNick().replace('@', '');
+  const token = localStorage.getItem('prgram_auth_token') || '';
+  return {
+    'Content-Type': 'application/json',
+    'X-Auth-User': username,
+    'X-Auth-Token': token
+  };
+}
 
 // ===== СПИСОК АДМИНОВ =====
 const ADMIN_LIST = {
@@ -231,9 +244,9 @@ document.getElementById('profileSave')?.addEventListener('click', async () => {
   if (rainToggle) { const disabled = !rainToggle.checked; localStorage.setItem('prgram_rain_disabled', disabled ? 'true' : 'false'); if (disabled) { if (rainInterval) clearInterval(rainInterval); const c = ensureRainContainer(); c.innerHTML = ''; } else startEmojiRain(document.documentElement.getAttribute('data-theme') || globalTheme); }
   if (info) {
     const emoji = document.getElementById('statusEmojiSelect').value; setStatusEmoji(nick, emoji);
-    try { await fetch(`${WORKER_URL}/status`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: nick.replace('@', ''), status_emoji: emoji }) }); } catch (e) {}
+    try { await fetch(`${WORKER_URL}/status`, { method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ username: nick.replace('@', ''), status_emoji: emoji }) }); } catch (e) {}
     const customInput = document.getElementById('customStatusInput');
-    if (customInput && info.rank >= 5) { const cs = customInput.value.trim(); try { await fetch(`${WORKER_URL}/custom-status`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: nick.replace('@', ''), custom_status: cs }) }); } catch (e) {} }
+    if (customInput && info.rank >= 5) { const cs = customInput.value.trim(); try { await fetch(`${WORKER_URL}/custom-status`, { method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ username: nick.replace('@', ''), custom_status: cs }) }); } catch (e) {} }
   }
   profileModal.classList.remove('show'); await renderStaff(); renderReviews(); renderQuestions(); renderMyReviews(); renderMyQuestions();
 });
@@ -246,11 +259,10 @@ document.getElementById('resetCoinsBtn')?.addEventListener('click', async () => 
   if (!nick) { alert('Войди в аккаунт'); return; }
   try {
     const res = await fetch(`${WORKER_URL}/coins/reset`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: getAuthHeaders(),
       body: JSON.stringify({ username: nick })
     });
     const data = await res.json();
-    console.log('reset response:', data);
     if (data.ok) {
       const pc = document.getElementById('profileCoins');
       if (pc) pc.textContent = '0';
@@ -276,9 +288,10 @@ document.getElementById('loginSubmit')?.addEventListener('click', async () => {
       try {
         const r = await fetch(`${WORKER_URL}/check-token?token=${token}`, { cache: 'no-store' }); const data = await r.json();
         if (data.status === 'confirmed') {
-          clearInterval(loginPoll); localStorage.setItem('prgram_logged_in', 'true'); const nick = '@' + (data.username || 'user');
+          clearInterval(loginPoll); localStorage.setItem('prgram_logged_in', 'true'); localStorage.setItem('prgram_auth_token', token);
+          const nick = '@' + (data.username || 'user');
           setProfileNick(nick); updateProfileDisplay(); document.getElementById('loginModal').classList.remove('show');
-          try { await fetch(`${WORKER_URL}/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: data.username || '', id: data.user_id || 0, first_name: data.first_name || '' }) }); } catch (e) {}
+          try { await fetch(`${WORKER_URL}/register`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ username: data.username || '', id: data.user_id || 0, first_name: data.first_name || '' }) }); } catch (e) {}
           const w = document.getElementById('welcomeOverlay'); w.classList.add('show'); setTimeout(() => { w.classList.remove('show'); window.scrollTo({ top: 0, behavior: 'smooth' }); }, 2200);
           if (data.username === 'Programvlast') { document.getElementById('adminSection').style.display = 'block'; document.getElementById('adminLink').style.display = 'block'; updateAdminStats(); }
           await touchUser(); await renderStaff(); renderReviews(); renderQuestions(); renderLeaderboard();
@@ -334,7 +347,7 @@ async function updateStatsChart() {
 // ===== TOUCH =====
 async function touchUser() {
   const nick = getProfileNick(); if (!nick) return;
-  try { await fetch(`${WORKER_URL}/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: nick.replace('@', '') }) }); } catch (e) {}
+  try { await fetch(`${WORKER_URL}/register`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ username: nick.replace('@', '') }) }); } catch (e) {}
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) touchUser(); });
 
@@ -410,16 +423,17 @@ function mergeArrays(local, remote) {
 // ===== API =====
 async function fetchReviews() { try { cleanOldTemp(); const res = await fetch(`${WORKER_URL}/reviews?t=${Date.now()}`, { cache: 'no-store' }); const data = await res.json(); const remote = data.reviews || []; localReviews = mergeArrays(localReviews, remote); saveLocalCache(); return localReviews; } catch (e) { return localReviews; } }
 async function fetchQuestions() { try { cleanOldTemp(); const res = await fetch(`${WORKER_URL}/questions?t=${Date.now()}`, { cache: 'no-store' }); const data = await res.json(); const remote = data.questions || []; localQuestions = mergeArrays(localQuestions, remote); saveLocalCache(); return localQuestions; } catch (e) { return localQuestions; } }
-async function saveReview(review) { try { await fetch(`${WORKER_URL}/reviews`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(review) }); } catch (e) {} }
-async function saveQuestionRemote(question) { try { await fetch(`${WORKER_URL}/questions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(question) }); } catch (e) {} }
-async function updateReview(id, data) { try { await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); } catch (e) {} }
-async function deleteReview(id) { try { await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'DELETE' }); localReviews = localReviews.filter(x => x.id !== id && x.client_id !== id); saveLocalCache(); } catch (e) {} }
-async function updateQuestion(id, data) { try { await fetch(`${WORKER_URL}/questions/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); } catch (e) {} }
-async function deleteQuestion(id) { try { await fetch(`${WORKER_URL}/questions/${id}`, { method: 'DELETE' }); localQuestions = localQuestions.filter(x => x.id !== id && x.client_id !== id); saveLocalCache(); } catch (e) {} }
+async function saveReview(review) { try { await fetch(`${WORKER_URL}/reviews`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify(review) }); } catch (e) {} }
+async function saveQuestionRemote(question) { try { await fetch(`${WORKER_URL}/questions`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify(question) }); } catch (e) {} }
+async function updateReview(id, data) { try { await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify(data) }); } catch (e) {} }
+async function deleteReview(id) { try { await fetch(`${WORKER_URL}/reviews/${id}`, { method: 'DELETE', headers: getAuthHeaders() }); localReviews = localReviews.filter(x => x.id !== id && x.client_id !== id); saveLocalCache(); } catch (e) {} }
+async function updateQuestion(id, data) { try { await fetch(`${WORKER_URL}/questions/${id}`, { method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify(data) }); } catch (e) {} }
+async function deleteQuestion(id) { try { await fetch(`${WORKER_URL}/questions/${id}`, { method: 'DELETE', headers: getAuthHeaders() }); localQuestions = localQuestions.filter(x => x.id !== id && x.client_id !== id); saveLocalCache(); } catch (e) {} }
 
 // ===== ОТЗЫВЫ =====
 async function renderReviews() {
   const list = document.getElementById('reviewList'); const reviews = await fetchReviews();
+  if (!list) return;
   if (!reviews.length) { list.innerHTML = '<div class="no-reviews">Пока нет отзывов. Будьте первым! 🌟</div>'; return; }
   list.innerHTML = reviews.map(r => {
     const comments = r.comments || [];
@@ -451,6 +465,7 @@ async function renderReviews() {
 // ===== ВОПРОСЫ =====
 async function renderQuestions() {
   const list = document.getElementById('questionList'); const questions = await fetchQuestions();
+  if (!list) return;
   if (!questions.length) { list.innerHTML = '<div class="no-reviews">Пока нет вопросов. Задайте первый! ❓</div>'; return; }
   list.innerHTML = questions.map(q => {
     const comments = q.comments || [];
@@ -481,7 +496,8 @@ async function renderQuestions() {
 
 // ===== МОИ ОТЗЫВЫ =====
 async function renderMyReviews() {
-  const box = document.getElementById('myReviewsList'); const all = await fetchReviews(); const reviews = all.filter(r => r.owner === userId);
+  const box = document.getElementById('myReviewsList'); if (!box) return;
+  const all = await fetchReviews(); const reviews = all.filter(r => r.owner === userId);
   if (!reviews.length) { box.innerHTML = '<div class="no-reviews">Вы ещё не оставляли отзывов.</div>'; return; }
   box.innerHTML = reviews.map(r => `<div class="mine-item" data-mid="${r.id}"><div class="review-head"><span class="review-nick">${nickWithStatus(r.nick, r.status_emoji, r.online, r.custom_status)}</span><span class="review-stars">${'★'.repeat(r.rating)}${'☆'.repeat(6 - r.rating)}</span></div><div class="review-text">${escapeHtml(r.text)}</div><div class="mine-edit-row"><div class="stars" data-edit-stars="${r.id}">${[1,2,3,4,5,6].map(v => `<span class="star ${v <= r.rating ? 'active' : ''}" data-value="${v}">★</span>`).join('')}</div></div><div class="mine-edit-row"><textarea class="form-textarea" data-edit-text="${r.id}" style="min-height:60px;">${escapeHtml(r.text)}</textarea></div><div class="mine-edit-row"><button class="btn small" data-save-review="${r.id}">Сохранить</button><button class="btn small danger" data-del-review="${r.id}">Удалить</button></div></div>`).join('');
   box.querySelectorAll('[data-edit-stars]').forEach(starBox => starBox.querySelectorAll('.star').forEach(star => star.addEventListener('click', async () => { playClick(); const val = parseInt(star.dataset.value); const id = starBox.dataset.editStars; await updateReview(id, { rating: val }); await renderMyReviews(); await renderReviews(); })));
@@ -491,7 +507,8 @@ async function renderMyReviews() {
 
 // ===== МОИ ВОПРОСЫ =====
 async function renderMyQuestions() {
-  const box = document.getElementById('myQuestionsList'); const all = await fetchQuestions(); const questions = all.filter(q => q.owner === userId);
+  const box = document.getElementById('myQuestionsList'); if (!box) return;
+  const all = await fetchQuestions(); const questions = all.filter(q => q.owner === userId);
   if (!questions.length) { box.innerHTML = '<div class="no-reviews">Вы ещё не задавали вопросов.</div>'; return; }
   box.innerHTML = questions.map(q => `<div class="mine-item ${q.urgent ? 'urgent' : ''}" data-mid="${q.id}"><div class="review-head"><span class="review-nick">${nickWithStatus(q.nick, q.status_emoji, q.online, q.custom_status)}</span><span class="review-bugs">${'🐛'.repeat(q.importance)}</span></div><div class="review-text">${escapeHtml(q.text)}</div>${q.urgent ? `<div class="urgent-badge">🔴 Очень срочный вопрос или предложение. Необходимо его закрыть</div>` : ''}<div class="mine-edit-row"><div class="bugs" data-edit-bugs="${q.id}">${[1,2,3,4,5].map(v => `<span class="bug ${v <= q.importance ? 'active' : ''}" data-value="${v}">🐛</span>`).join('')}</div></div><div class="mine-edit-row"><textarea class="form-textarea" data-edit-qtext="${q.id}" style="min-height:60px;">${escapeHtml(q.text)}</textarea></div><div class="mine-edit-row"><button class="btn small" data-save-question="${q.id}">Сохранить</button><button class="btn small danger" data-del-question="${q.id}">Удалить</button></div></div>`).join('');
   box.querySelectorAll('[data-edit-bugs]').forEach(bugBox => bugBox.querySelectorAll('.bug').forEach(bug => bug.addEventListener('click', async () => { playClick(); const val = parseInt(bug.dataset.value); const id = bugBox.dataset.editBugs; const questions = await fetchQuestions(); const q = questions.find(x => x.id === id); if (!q) return; const data = { importance: val }; if (val < 5) data.urgent = false; await updateQuestion(id, data); await renderMyQuestions(); await renderQuestions(); })));
@@ -546,11 +563,11 @@ document.getElementById('refreshQuestionsBtn')?.addEventListener('click', async 
 // ===== АДМИН: ТЕМА / ЭМОДЗИ =====
 document.getElementById('applyGlobalTheme')?.addEventListener('click', async () => {
   playClick(); const theme = document.getElementById('globalThemeSelect').value;
-  try { await fetch(`${WORKER_URL}/settings`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ global_theme: theme }) }); globalTheme = theme; localStorage.removeItem('prgram_theme'); document.documentElement.setAttribute('data-theme', theme); startEmojiRain(theme); alert('Глобальная тема: ' + theme); } catch (e) { alert('Ошибка'); }
+  try { await fetch(`${WORKER_URL}/settings`, { method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ global_theme: theme }) }); globalTheme = theme; localStorage.removeItem('prgram_theme'); document.documentElement.setAttribute('data-theme', theme); startEmojiRain(theme); alert('Глобальная тема: ' + theme); } catch (e) { alert('Ошибка'); }
 });
 document.getElementById('saveCustomEmojis')?.addEventListener('click', async () => {
   playClick(); const input = document.getElementById('customEmojisInput').value.trim(); const arr = input.split(',').map(s => s.trim()).filter(Boolean);
-  try { await fetch(`${WORKER_URL}/settings`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ custom_emojis: JSON.stringify(arr) }) }); customEmojis = arr; RAIN_SETS.custom = arr; startEmojiRain(document.documentElement.getAttribute('data-theme') || globalTheme); alert('Сохранено: ' + arr.length); } catch (e) { alert('Ошибка'); }
+  try { await fetch(`${WORKER_URL}/settings`, { method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ custom_emojis: JSON.stringify(arr) }) }); customEmojis = arr; RAIN_SETS.custom = arr; startEmojiRain(document.documentElement.getAttribute('data-theme') || globalTheme); alert('Сохранено: ' + arr.length); } catch (e) { alert('Ошибка'); }
 });
 
 // ===== АДМИН: КАРТИНКИ-ЭМОДЗИ =====
@@ -570,13 +587,13 @@ function renderUploadedPreview() {
 }
 document.getElementById('saveImageEmojis')?.addEventListener('click', async () => {
   playClick(); if (!pendingImages.length) { alert('Загрузите хотя бы одну картинку'); return; }
-  try { await fetch(`${WORKER_URL}/settings`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uploaded_images: JSON.stringify(pendingImages) }) }); uploadedImages = [...pendingImages]; pendingImages = []; renderUploadedPreview(); startEmojiRain(document.documentElement.getAttribute('data-theme') || globalTheme); alert('Сохранено: ' + uploadedImages.length); } catch (e) { alert('Ошибка'); }
+  try { await fetch(`${WORKER_URL}/settings`, { method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ uploaded_images: JSON.stringify(pendingImages) }) }); uploadedImages = [...pendingImages]; pendingImages = []; renderUploadedPreview(); startEmojiRain(document.documentElement.getAttribute('data-theme') || globalTheme); alert('Сохранено: ' + uploadedImages.length); } catch (e) { alert('Ошибка'); }
 });
 
 // ===== МОНЕТКИ / ЛИДЕРЫ =====
 async function fetchCoins(username) { try { const res = await fetch(`${WORKER_URL}/coins?username=${encodeURIComponent(username)}`, { cache: 'no-store' }); const data = await res.json(); return data.coins ?? 0; } catch (e) { return 0; } }
 async function addCoins(username, amount) {
-  try { const res = await fetch(`${WORKER_URL}/coins`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, amount }) }); const data = await res.json(); return data.coins ?? 0; } catch (e) { return 0; }
+  try { const res = await fetch(`${WORKER_URL}/coins`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ username, amount }) }); const data = await res.json(); return data.coins ?? 0; } catch (e) { return 0; }
 }
 async function renderLeaderboard() {
   const list = document.getElementById('leaderboardList'); if (!list) return;
@@ -611,9 +628,7 @@ let rpsCountdown = 4;
 let rpsInterval = null;
 let rpsPlayerChoice = null;
 
-function rpsPlaySound(win) {
-  playClick();
-}
+function rpsPlaySound(win) { playClick(); }
 
 function startRpsRound() {
   if (rpsActive) return;
@@ -645,7 +660,6 @@ function startRpsRound() {
     }
   }, 1000);
 
-  // Таймер на случай, если игрок не выберет
   rpsTimer = setTimeout(() => {
     if (rpsActive && !rpsPlayerChoice) {
       clearInterval(rpsInterval);
@@ -716,7 +730,7 @@ document.getElementById('diceBtn')?.addEventListener('click', async () => {
   playClick(); const bet = parseInt(document.getElementById('diceBet').value);
   if (!bet || bet < 1) { alert('Введи ставку'); return; } const nick = getProfileNick().replace('@', ''); if (!nick) { alert('Войди в аккаунт'); return; }
   try {
-    const res = await fetch(`${WORKER_URL}/games/dice`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: nick, bet }) });
+    const res = await fetch(`${WORKER_URL}/games/dice`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ username: nick, bet }) });
     const data = await res.json(); if (data.error) { alert(data.error); return; }
     document.getElementById('diceResult').textContent = `🎲 ${data.d1} + ${data.d2} = ${data.sum} — ${data.win ? '🎉 Победа! +' + data.payout + ' 🪙' : '😢 Проигрыш'}`;
     const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = data.coins; renderLeaderboard();
@@ -729,7 +743,7 @@ document.getElementById('rouletteBtn')?.addEventListener('click', async () => {
   playClick(); const bet = parseInt(document.getElementById('rouletteBet').value); const choice = document.getElementById('rouletteChoice').value; const number = document.getElementById('rouletteNumber').value;
   if (!bet || bet < 1) { alert('Введи ставку'); return; } const nick = getProfileNick().replace('@', ''); if (!nick) { alert('Войди в аккаунт'); return; }
   try {
-    const res = await fetch(`${WORKER_URL}/games/roulette`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: nick, bet, choice, number }) });
+    const res = await fetch(`${WORKER_URL}/games/roulette`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ username: nick, bet, choice, number }) });
     const data = await res.json(); if (data.error) { alert(data.error); return; }
     const color = data.number === 0 ? '🟢' : data.isRed ? '🔴' : '⚫';
     document.getElementById('rouletteResult').textContent = `🎡 Выпало ${data.number} ${color} — ${data.win ? '🎉 Победа! +' + data.payout + ' 🪙' : '😢 Проигрыш'}`;
@@ -737,7 +751,7 @@ document.getElementById('rouletteBtn')?.addEventListener('click', async () => {
   } catch (e) { alert('Ошибка'); }
 });
 
-// ===== БЛЭКДЖЕК =====
+// ===== БЛЭКДЖЕК (исправлено: ставка списывается сразу) =====
 let bjState = null;
 
 const BJ_SUITS = ['♠','♥','♦','♣'];
@@ -745,85 +759,30 @@ const BJ_VALUES = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
 
 function bjNewDeck() {
   const deck = [];
-  for (const s of BJ_SUITS) {
-    for (const v of BJ_VALUES) {
-      deck.push({ value: v, suit: s });
-    }
-  }
-  // Перемешиваем
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
+  for (const s of BJ_SUITS) for (const v of BJ_VALUES) deck.push({ value: v, suit: s });
+  for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
   return deck;
 }
-
-function bjCardValue(card) {
-  if (card.value === 'A') return 11;
-  if (['J','Q','K'].includes(card.value)) return 10;
-  return parseInt(card.value);
-}
-
-function bjHandTotal(hand) {
-  let total = 0;
-  let aces = 0;
-  for (const c of hand) {
-    total += bjCardValue(c);
-    if (c.value === 'A') aces++;
-  }
-  while (total > 21 && aces > 0) {
-    total -= 10;
-    aces--;
-  }
-  return total;
-}
+function bjCardValue(card) { if (card.value === 'A') return 11; if (['J','Q','K'].includes(card.value)) return 10; return parseInt(card.value); }
+function bjHandTotal(hand) { let total = 0, aces = 0; for (const c of hand) { total += bjCardValue(c); if (c.value === 'A') aces++; } while (total > 21 && aces > 0) { total -= 10; aces--; } return total; }
 
 function bjRender() {
   if (!bjState) return;
-  const table = document.getElementById('bjTable');
-  if (!table) return;
-
-  const playerCards = bjState.player.map(c => {
-    const red = ['♥','♦'].includes(c.suit);
-    return `<div class="bj-card ${red ? 'red' : ''}">${c.value}<span style="font-size:0.75rem;">${c.suit}</span></div>`;
-  }).join('');
-
-  const dealerCards = bjState.dealer.map((c, i) => {
-    const red = ['♥','♦'].includes(c.suit);
-    if (i === 1 && !bjState.dealerRevealed) {
-      return `<div class="bj-card back">🂠</div>`;
-    }
-    return `<div class="bj-card ${red ? 'red' : ''}">${c.value}<span style="font-size:0.75rem;">${c.suit}</span></div>`;
-  }).join('');
-
+  const table = document.getElementById('bjTable'); if (!table) return;
+  const playerCards = bjState.player.map(c => { const red = ['♥','♦'].includes(c.suit); return `<div class="bj-card ${red ? 'red' : ''}">${c.value}<span style="font-size:0.75rem;">${c.suit}</span></div>`; }).join('');
+  const dealerCards = bjState.dealer.map((c, i) => { const red = ['♥','♦'].includes(c.suit); if (i === 1 && !bjState.dealerRevealed) return `<div class="bj-card back">🂠</div>`; return `<div class="bj-card ${red ? 'red' : ''}">${c.value}<span style="font-size:0.75rem;">${c.suit}</span></div>`; }).join('');
   const playerTotal = bjHandTotal(bjState.player);
   const dealerTotal = bjState.dealerRevealed ? bjHandTotal(bjState.dealer) : '?';
-
-  table.innerHTML = `
-    <div class="bj-hand">
-      <span class="bj-label">🃏 Ты:</span>
-      <div class="bj-cards">${playerCards}</div>
-      <span class="bj-total">${playerTotal}</span>
-    </div>
-    <div class="bj-hand">
-      <span class="bj-label">🎩 Дилер:</span>
-      <div class="bj-cards">${dealerCards}</div>
-      <span class="bj-total">${dealerTotal}</span>
-    </div>
-  `;
+  table.innerHTML = `<div class="bj-hand"><span class="bj-label">🃏 Ты:</span><div class="bj-cards">${playerCards}</div><span class="bj-total">${playerTotal}</span></div><div class="bj-hand"><span class="bj-label">🎩 Дилер:</span><div class="bj-cards">${dealerCards}</div><span class="bj-total">${dealerTotal}</span></div>`;
 }
 
 function bjUpdateButtons() {
-  const actions = document.getElementById('bjActions');
-  if (!actions) return;
+  const actions = document.getElementById('bjActions'); if (!actions) return;
   if (!bjState || bjState.finished) {
     actions.innerHTML = `<button class="btn small" id="bjBtn">🃏 Начать игру</button>`;
     document.getElementById('bjBtn')?.addEventListener('click', bjStart);
   } else {
-    actions.innerHTML = `
-      <button class="btn small" id="bjHit">🃏 Ещё карту</button>
-      <button class="btn small danger" id="bjStand">✋ Хватит</button>
-    `;
+    actions.innerHTML = `<button class="btn small" id="bjHit">🃏 Ещё карту</button><button class="btn small danger" id="bjStand">✋ Хватит</button>`;
     document.getElementById('bjHit')?.addEventListener('click', bjHit);
     document.getElementById('bjStand')?.addEventListener('click', bjStand);
   }
@@ -836,99 +795,52 @@ async function bjStart() {
   const nick = getProfileNick().replace('@', '');
   if (!nick) { alert('Войди в аккаунт'); return; }
 
-  // Проверяем баланс через /coins
   const coins = await fetchCoins(nick);
   if (bet > coins) { alert('Недостаточно монет!'); return; }
 
-  bjState = {
-    bet,
-    nick,
-    deck: bjNewDeck(),
-    player: [],
-    dealer: [],
-    finished: false,
-    dealerRevealed: false,
-  };
+  // Списываем ставку сразу
+  const afterBet = await addCoins(nick, -bet);
+  if (afterBet === null) { alert('Ошибка списания ставки'); return; }
+  const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = afterBet;
 
-  // Раздаём по 2 карты
+  bjState = { bet, nick, deck: bjNewDeck(), player: [], dealer: [], finished: false, dealerRevealed: false };
   bjState.player.push(bjState.deck.pop(), bjState.deck.pop());
   bjState.dealer.push(bjState.deck.pop(), bjState.deck.pop());
-
-  bjRender();
-  bjUpdateButtons();
-
-  // Проверка блэкджека с двух карт
-  if (bjHandTotal(bjState.player) === 21) {
-    bjStand();
-  }
+  bjRender(); bjUpdateButtons();
+  if (bjHandTotal(bjState.player) === 21) bjStand();
 }
 
 async function bjHit() {
-  playClick();
-  if (!bjState || bjState.finished) return;
-  bjState.player.push(bjState.deck.pop());
-  bjRender();
-  if (bjHandTotal(bjState.player) > 21) {
-    await bjFinish(false, '😢 Перебор! Проигрыш');
-  }
+  playClick(); if (!bjState || bjState.finished) return;
+  bjState.player.push(bjState.deck.pop()); bjRender();
+  if (bjHandTotal(bjState.player) > 21) await bjFinish(false, '😢 Перебор! Проигрыш');
 }
 
 async function bjStand() {
-  playClick();
-  if (!bjState || bjState.finished) return;
-  bjState.dealerRevealed = true;
-  bjRender();
-
-  // Дилер добирает до 17
-  while (bjHandTotal(bjState.dealer) < 17) {
-    bjState.dealer.push(bjState.deck.pop());
-    bjRender();
-    await new Promise(r => setTimeout(r, 500));
-  }
-
-  const playerTotal = bjHandTotal(bjState.player);
-  const dealerTotal = bjHandTotal(bjState.dealer);
-
-  if (dealerTotal > 21) {
-    await bjFinish(true, `🎉 Дилер перебрал (${dealerTotal})! Победа!`);
-  } else if (playerTotal > dealerTotal) {
-    await bjFinish(true, `🎉 Ты победил (${playerTotal} vs ${dealerTotal})!`);
-  } else if (playerTotal < dealerTotal) {
-    await bjFinish(false, `😢 Дилер победил (${dealerTotal} vs ${playerTotal})`);
-  } else {
-    await bjFinish(null, `🤝 Ничья (${playerTotal})`);
-  }
+  playClick(); if (!bjState || bjState.finished) return;
+  bjState.dealerRevealed = true; bjRender();
+  while (bjHandTotal(bjState.dealer) < 17) { bjState.dealer.push(bjState.deck.pop()); bjRender(); await new Promise(r => setTimeout(r, 500)); }
+  const playerTotal = bjHandTotal(bjState.player); const dealerTotal = bjHandTotal(bjState.dealer);
+  if (dealerTotal > 21) await bjFinish(true, `🎉 Дилер перебрал (${dealerTotal})! Победа!`);
+  else if (playerTotal > dealerTotal) await bjFinish(true, `🎉 Ты победил (${playerTotal} vs ${dealerTotal})!`);
+  else if (playerTotal < dealerTotal) await bjFinish(false, `😢 Дилер победил (${dealerTotal} vs ${playerTotal})`);
+  else await bjFinish(null, `🤝 Ничья (${playerTotal})`);
 }
 
 async function bjFinish(win, message) {
   if (!bjState || bjState.finished) return;
-  bjState.finished = true;
-  bjState.dealerRevealed = true;
-  bjRender();
-
-  const resultEl = document.getElementById('bjResult');
-  if (resultEl) resultEl.textContent = message;
-
-  // Обновляем монеты через /coins
-  const coins = await fetchCoins(bjState.nick);
-  let newCoins = coins;
+  bjState.finished = true; bjState.dealerRevealed = true; bjRender();
+  const resultEl = document.getElementById('bjResult'); if (resultEl) resultEl.textContent = message;
   if (win === true) {
-    newCoins = coins + bjState.bet;
-  } else if (win === false) {
-    newCoins = coins - bjState.bet;
+    // Возврат ставки + выигрыш = +bet (чистый выигрыш)
+    const newCoins = await addCoins(bjState.nick, bjState.bet * 2);
+    const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = newCoins;
+  } else if (win === null) {
+    // Ничья — возврат ставки
+    const newCoins = await addCoins(bjState.nick, bjState.bet);
+    const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = newCoins;
   }
-  // Обновляем в D1
-  try {
-    await fetch(`${WORKER_URL}/coins`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: bjState.nick, amount: win === true ? bjState.bet : win === false ? -bjState.bet : 0 })
-    });
-  } catch (e) {}
-
-  const pc = document.getElementById('profileCoins');
-  if (pc) pc.textContent = newCoins;
-  renderLeaderboard();
-  bjUpdateButtons();
+  renderLeaderboard(); bjUpdateButtons();
 }
 
 document.getElementById('bjBtn')?.addEventListener('click', bjStart);
