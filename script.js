@@ -23,8 +23,6 @@ const WORKER_URL = 'https://prgram-auth.pen819840.workers.dev';
 const BOT_USERNAME = 'Vhod_on_site_bot';
 
 // ===== АВТОСБРОС СТАРОЙ СЕССИИ БЕЗ ТОКЕНА =====
-// Если в localStorage лежит старый логин без токена — сбрасываем,
-// чтобы пользователь перезашёл и получил prgram_auth_token.
 if (localStorage.getItem('prgram_logged_in') === 'true' && !localStorage.getItem('prgram_auth_token')) {
   localStorage.removeItem('prgram_logged_in');
   localStorage.removeItem('prgram_nick');
@@ -158,7 +156,7 @@ function setProfileNick(n) { localStorage.setItem('prgram_nick', n); }
 function updateProfileDisplay() { const n = getProfileNick(); const el = document.getElementById('profileNickDisplay'); if (el) el.textContent = n ? '(' + n + ')' : ''; }
 updateProfileDisplay();
 
-// ===== АВТОРИЗАЦИЯ (заголовки для воркера) =====
+// ===== АВТОРИЗАЦИЯ =====
 function getAuthHeaders() {
   const username = getProfileNick().replace('@', '');
   const token = localStorage.getItem('prgram_auth_token') || '';
@@ -642,7 +640,12 @@ document.getElementById('guessBtn')?.addEventListener('click', async () => {
   guessAttempts++; const result = document.getElementById('guessResult');
   if (val === guessSecret) {
     guessActive = false; const reward = Math.max(1, 8 - guessAttempts); result.textContent = `🎉 Угадал с ${guessAttempts} попытки! +${reward} 🪙`;
-    const nick = getProfileNick().replace('@', ''); if (nick) { const coins = await addCoins(nick, reward); const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = coins; } renderLeaderboard();
+    try {
+      const res = await fetch(`${WORKER_URL}/games/guess`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ reward }) });
+      const data = await res.json();
+      if (data.ok) { const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = data.coins; }
+    } catch (e) {}
+    renderLeaderboard();
   } else if (guessAttempts >= 7) { guessActive = false; result.textContent = `😢 Попытки кончились. Было число ${guessSecret}.`; }
   else result.textContent = val < guessSecret ? `⬆️ Больше (${guessAttempts}/7)` : `⬇️ Меньше (${guessAttempts}/7)`;
   input.value = '';
@@ -726,12 +729,11 @@ async function rpsChoose(player) {
   if (timerEl) { timerEl.textContent = ''; timerEl.classList.remove('warning'); }
 
   if (win) {
-    const nick = getProfileNick().replace('@', '');
-    if (nick) {
-      const coins = await addCoins(nick, 3);
-      const pc = document.getElementById('profileCoins');
-      if (pc) pc.textContent = coins;
-    }
+    try {
+      const res2 = await fetch(`${WORKER_URL}/games/rps`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ win: true }) });
+      const data = await res2.json();
+      if (data.ok && data.coins != null) { const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = data.coins; }
+    } catch (e) {}
     renderLeaderboard();
   }
 
