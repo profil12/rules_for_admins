@@ -22,6 +22,16 @@ function playClick() {
 const WORKER_URL = 'https://prgram-auth.pen819840.workers.dev';
 const BOT_USERNAME = 'Vhod_on_site_bot';
 
+// ===== АВТОСБРОС СТАРОЙ СЕССИИ БЕЗ ТОКЕНА =====
+// Если в localStorage лежит старый логин без токена — сбрасываем,
+// чтобы пользователь перезашёл и получил prgram_auth_token.
+if (localStorage.getItem('prgram_logged_in') === 'true' && !localStorage.getItem('prgram_auth_token')) {
+  localStorage.removeItem('prgram_logged_in');
+  localStorage.removeItem('prgram_nick');
+  localStorage.removeItem('prgram_emoji_' + (localStorage.getItem('prgram_nick') || ''));
+  console.warn('Старая сессия без токена сброшена. Войдите заново.');
+}
+
 // ===== ГЛОБАЛЬНАЯ ТЕМА + ЭМОДЗИ =====
 let globalTheme = 'dark';
 let rainInterval = null;
@@ -251,6 +261,22 @@ document.getElementById('profileSave')?.addEventListener('click', async () => {
   profileModal.classList.remove('show'); await renderStaff(); renderReviews(); renderQuestions(); renderMyReviews(); renderMyQuestions();
 });
 
+// ===== ВЫХОД ИЗ АККАУНТА =====
+document.getElementById('logoutBtn')?.addEventListener('click', () => {
+  playClick();
+  if (!confirm('Выйти из аккаунта? Придётся заново войти через Telegram.')) return;
+  localStorage.removeItem('prgram_logged_in');
+  localStorage.removeItem('prgram_nick');
+  localStorage.removeItem('prgram_auth_token');
+  profileModal.classList.remove('show');
+  updateProfileDisplay();
+  const adminSection = document.getElementById('adminSection');
+  const adminLink = document.getElementById('adminLink');
+  if (adminSection) adminSection.style.display = 'none';
+  if (adminLink) adminLink.style.display = 'none';
+  alert('Вы вышли из аккаунта. Теперь войдите заново через Telegram.');
+});
+
 // ===== КНОПКА АННУЛИРОВАТЬ МОНЕТЫ =====
 document.getElementById('resetCoinsBtn')?.addEventListener('click', async () => {
   playClick();
@@ -288,12 +314,14 @@ document.getElementById('loginSubmit')?.addEventListener('click', async () => {
       try {
         const r = await fetch(`${WORKER_URL}/check-token?token=${token}`, { cache: 'no-store' }); const data = await r.json();
         if (data.status === 'confirmed') {
-          clearInterval(loginPoll); localStorage.setItem('prgram_logged_in', 'true'); localStorage.setItem('prgram_auth_token', token);
+          clearInterval(loginPoll);
+          localStorage.setItem('prgram_logged_in', 'true');
+          localStorage.setItem('prgram_auth_token', token);
           const nick = '@' + (data.username || 'user');
           setProfileNick(nick); updateProfileDisplay(); document.getElementById('loginModal').classList.remove('show');
           try { await fetch(`${WORKER_URL}/register`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ username: data.username || '', id: data.user_id || 0, first_name: data.first_name || '' }) }); } catch (e) {}
           const w = document.getElementById('welcomeOverlay'); w.classList.add('show'); setTimeout(() => { w.classList.remove('show'); window.scrollTo({ top: 0, behavior: 'smooth' }); }, 2200);
-          if (data.username === 'Programvlast') { document.getElementById('adminSection').style.display = 'block'; document.getElementById('adminLink').style.display = 'block'; updateAdminStats(); }
+          if (data.username === 'Programvlast' || data.username === 'phoenixxpo') { document.getElementById('adminSection').style.display = 'block'; document.getElementById('adminLink').style.display = 'block'; updateAdminStats(); }
           await touchUser(); await renderStaff(); renderReviews(); renderQuestions(); renderLeaderboard();
         }
       } catch (e) {}
@@ -751,7 +779,7 @@ document.getElementById('rouletteBtn')?.addEventListener('click', async () => {
   } catch (e) { alert('Ошибка'); }
 });
 
-// ===== БЛЭКДЖЕК (исправлено: ставка списывается сразу) =====
+// ===== БЛЭКДЖЕК =====
 let bjState = null;
 
 const BJ_SUITS = ['♠','♥','♦','♣'];
@@ -798,9 +826,7 @@ async function bjStart() {
   const coins = await fetchCoins(nick);
   if (bet > coins) { alert('Недостаточно монет!'); return; }
 
-  // Списываем ставку сразу
   const afterBet = await addCoins(nick, -bet);
-  if (afterBet === null) { alert('Ошибка списания ставки'); return; }
   const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = afterBet;
 
   bjState = { bet, nick, deck: bjNewDeck(), player: [], dealer: [], finished: false, dealerRevealed: false };
@@ -832,11 +858,9 @@ async function bjFinish(win, message) {
   bjState.finished = true; bjState.dealerRevealed = true; bjRender();
   const resultEl = document.getElementById('bjResult'); if (resultEl) resultEl.textContent = message;
   if (win === true) {
-    // Возврат ставки + выигрыш = +bet (чистый выигрыш)
     const newCoins = await addCoins(bjState.nick, bjState.bet * 2);
     const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = newCoins;
   } else if (win === null) {
-    // Ничья — возврат ставки
     const newCoins = await addCoins(bjState.nick, bjState.bet);
     const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = newCoins;
   }
@@ -868,7 +892,7 @@ document.getElementById('bjBtn')?.addEventListener('click', bjStart);
   });
 })();
 
-if (localStorage.getItem('prgram_logged_in') === 'true' && getProfileNick() === '@Programvlast') {
+if (localStorage.getItem('prgram_logged_in') === 'true' && (getProfileNick() === '@Programvlast' || getProfileNick() === '@phoenixxpo')) {
   document.getElementById('adminSection').style.display = 'block';
   document.getElementById('adminLink').style.display = 'block';
 }
