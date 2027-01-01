@@ -56,6 +56,7 @@ body {
   transition: background 0.4s, color 0.4s;
 }
 .container { max-width: 1200px; margin: 0 auto; padding-top: 70px; }
+
 h1, h2, h3 {
   text-shadow: 0 0 6px color-mix(in srgb, var(--accent) calc(var(--neon-strength) * 3), transparent),
                0 0 12px color-mix(in srgb, var(--accent) calc(var(--neon-strength) * 1.5), transparent);
@@ -303,6 +304,17 @@ header h1 { font-size: 3.2rem; background: linear-gradient(90deg, #6c8cff, #a78b
 
 footer { text-align: center; padding: 40px 20px; color: var(--text-muted); font-size: 0.9rem; }
 footer strong { color: var(--accent); }
+
+.editor-mode [contenteditable="true"] {
+  outline: 2px dashed var(--accent);
+  border-radius: 6px;
+  padding: 2px 4px;
+  cursor: text;
+}
+.editor-mode [contenteditable="true"]:focus {
+  outline: 2px solid var(--accent2);
+  background: rgba(108,140,255,0.1);
+}
 
 @media (max-width: 900px) {
   .games-grid { grid-template-columns: 1fr; }
