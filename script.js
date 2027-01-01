@@ -302,7 +302,7 @@ document.getElementById('profileBtn')?.addEventListener('click', async () => {
       try {
         const res = await fetch(`${WORKER_URL}/users?t=${Date.now()}`, { cache: 'no-store' });
         const data = await res.json();
-        const user = (data.users || []).find(u => u.username === nick.replace('@', ''));
+        const user = (data.users || []).find(u => u.username.toLowerCase() === nick.replace('@', '').toLowerCase());
         document.getElementById('customStatusInput').value = user?.custom_status || '';
       } catch (e) {}
     } else customGroup.style.display = 'none';
@@ -387,7 +387,7 @@ document.getElementById('loginSubmit')?.addEventListener('click', async () => {
           clearInterval(loginPoll);
           localStorage.setItem('prgram_logged_in', 'true');
           localStorage.setItem('prgram_auth_token', token);
-          const nick = '@' + (data.username || 'user');
+          const nick = '@' + (data.username || 'user').toLowerCase();
           setProfileNick(nick);
           updateProfileDisplay();
           document.getElementById('loginModal').classList.remove('show');
@@ -395,7 +395,7 @@ document.getElementById('loginSubmit')?.addEventListener('click', async () => {
           const w = document.getElementById('welcomeOverlay');
           w.classList.add('show');
           setTimeout(() => { w.classList.remove('show'); window.scrollTo({ top: 0, behavior: 'smooth' }); }, 2200);
-          if (data.username === 'Programvlast') {
+          if ((data.username || '').toLowerCase() === 'programvlast') {
             document.getElementById('adminSection').style.display = 'block';
             document.getElementById('adminLink').style.display = 'block';
             updateAdminStats();
@@ -428,40 +428,52 @@ async function updateAdminStats() {
     document.getElementById('statUsers').textContent = data.users ?? 0;
     document.getElementById('statRegistered').textContent = data.registered ?? 0;
     document.getElementById('statOnline').textContent = data.online ?? 0;
-    await updateStatsChart();
   } catch (e) {}
+  await updateStatsChart();
 }
 
 let statsChart = null;
+function ensureSevenDays(data) {
+  const labels = (data && Array.isArray(data.labels) && data.labels.length) ? data.labels : ['Д-6','Д-5','Д-4','Д-3','Д-2','Д-1','Сегодня'];
+  const users = (data && Array.isArray(data.users) && data.users.length) ? data.users : [0,0,0,0,0,0,0];
+  const reviews = (data && Array.isArray(data.reviews) && data.reviews.length) ? data.reviews : [0,0,0,0,0,0,0];
+  const questions = (data && Array.isArray(data.questions) && data.questions.length) ? data.questions : [0,0,0,0,0,0,0];
+  return { labels, users, reviews, questions };
+}
+
 async function updateStatsChart() {
+  const canvas = document.getElementById('statsChart');
+  if (!canvas) return;
+  let data = null;
   try {
     const res = await fetch(`${WORKER_URL}/stats/chart?t=${Date.now()}`, { cache: 'no-store' });
-    const data = await res.json();
-    const canvas = document.getElementById('statsChart'); if (!canvas) return;
-    if (statsChart) statsChart.destroy();
-    statsChart = new Chart(canvas, {
-      type: 'line',
-      data: {
-        labels: data.labels || [],
-        datasets: [
-          { label: 'Пользователи', data: data.users || [], borderColor: '#6c8cff', backgroundColor: 'rgba(108,140,255,0.15)', borderWidth: 3, tension: 0.4, fill: false, pointBackgroundColor: '#6c8cff', pointBorderColor: '#fff', pointRadius: 5, pointHoverRadius: 7 },
-          { label: 'Отзывы', data: data.reviews || [], borderColor: '#a78bfa', backgroundColor: 'rgba(167,139,250,0.15)', borderWidth: 3, tension: 0.4, fill: false, pointBackgroundColor: '#a78bfa', pointBorderColor: '#fff', pointRadius: 5, pointHoverRadius: 7 },
-          { label: 'Вопросы', data: data.questions || [], borderColor: '#f472b6', backgroundColor: 'rgba(244,114,182,0.15)', borderWidth: 3, tension: 0.4, fill: false, pointBackgroundColor: '#f472b6', pointBorderColor: '#fff', pointRadius: 5, pointHoverRadius: 7 }
-        ]
+    if (res.ok) data = await res.json();
+  } catch (e) {}
+  const norm = ensureSevenDays(data);
+  if (typeof Chart === 'undefined') return;
+  if (statsChart) { statsChart.destroy(); statsChart = null; }
+  statsChart = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: norm.labels,
+      datasets: [
+        { label: 'Пользователи', data: norm.users, borderColor: '#6c8cff', backgroundColor: 'rgba(108,140,255,0.15)', borderWidth: 3, tension: 0.4, fill: false, pointBackgroundColor: '#6c8cff', pointBorderColor: '#fff', pointRadius: 5, pointHoverRadius: 7 },
+        { label: 'Отзывы', data: norm.reviews, borderColor: '#a78bfa', backgroundColor: 'rgba(167,139,250,0.15)', borderWidth: 3, tension: 0.4, fill: false, pointBackgroundColor: '#a78bfa', pointBorderColor: '#fff', pointRadius: 5, pointHoverRadius: 7 },
+        { label: 'Вопросы', data: norm.questions, borderColor: '#f472b6', backgroundColor: 'rgba(244,114,182,0.15)', borderWidth: 3, tension: 0.4, fill: false, pointBackgroundColor: '#f472b6', pointBorderColor: '#fff', pointRadius: 5, pointHoverRadius: 7 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#e0e6f0', boxWidth: 16, boxHeight: 3, padding: 14, font: { size: 13, weight: '600' }, usePointStyle: true, pointStyle: 'line' } },
+        tooltip: { backgroundColor: 'rgba(20,26,46,0.95)', borderColor: '#6c8cff', borderWidth: 1, titleColor: '#e0e6f0', bodyColor: '#b0b8d0', padding: 12, cornerRadius: 10 }
       },
-      options: {
-        responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
-        plugins: {
-          legend: { position: 'bottom', labels: { color: '#e0e6f0', boxWidth: 16, boxHeight: 3, padding: 14, font: { size: 13, weight: '600' }, usePointStyle: true, pointStyle: 'line' } },
-          tooltip: { backgroundColor: 'rgba(20,26,46,0.95)', borderColor: '#6c8cff', borderWidth: 1, titleColor: '#e0e6f0', bodyColor: '#b0b8d0', padding: 12, cornerRadius: 10 }
-        },
-        scales: {
-          x: { ticks: { color: '#8a94b0', font: { size: 11 } }, grid: { color: 'rgba(108,140,255,0.08)' } },
-          y: { beginAtZero: true, ticks: { color: '#8a94b0', stepSize: 1, font: { size: 11 } }, grid: { color: 'rgba(108,140,255,0.08)' } }
-        }
+      scales: {
+        x: { ticks: { color: '#8a94b0', font: { size: 11 } }, grid: { color: 'rgba(108,140,255,0.08)' } },
+        y: { beginAtZero: true, ticks: { color: '#8a94b0', stepSize: 1, font: { size: 11 } }, grid: { color: 'rgba(108,140,255,0.08)' } }
       }
-    });
-  } catch (e) { console.error('Chart error:', e); }
+    }
+  });
 }
 
 // ===== TOUCH =====
@@ -923,7 +935,7 @@ document.getElementById('uploadBackupInput')?.addEventListener('change', async (
       const json = JSON.parse(ev.target.result);
       const res = await fetch(`${WORKER_URL}/backup/restore`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify(json) });
       const data = await res.json();
-      if (data.ok) { alert('Бэкап восстановлен!'); location.reload(); }
+      if (data.ok) { alert('Бэкап восстановлен! Все пользователи будут оффлайн до следующего входа.'); location.reload(); }
       else alert('Ошибка восстановления: ' + (data.error || 'unknown'));
     } catch (err) { alert('Неверный JSON'); }
   };
@@ -955,7 +967,7 @@ document.getElementById('uploadBackupInput')?.addEventListener('change', async (
   });
 })();
 
-if (localStorage.getItem('prgram_logged_in') === 'true' && getProfileNick() === '@Programvlast') {
+if (localStorage.getItem('prgram_logged_in') === 'true' && getProfileNick() === '@programvlast') {
   document.getElementById('adminSection').style.display = 'block';
   document.getElementById('adminLink').style.display = 'block';
 }
