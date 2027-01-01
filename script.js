@@ -65,6 +65,20 @@ const ROLE_MAP = {
   'owner': { title: 'Владелец', cls: 'owner', emoji: '👑', rank: 10 }
 };
 
+// ===== ХЕЛПЕРЫ =====
+function normNick(nick) {
+  return String(nick || '').replace('@', '').trim().toLowerCase();
+}
+function displayNick(nick) {
+  const raw = String(nick || '').replace('@', '').trim();
+  if (!raw) return 'Гость';
+  if (raw.toLowerCase() === 'programvlast') return 'Programvlast';
+  return raw;
+}
+function isSafeNick(nick) {
+  return /^[a-zA-Z0-9_]{3,32}$/.test(String(nick || '').replace('@', ''));
+}
+
 // ===== ЗАГРУЗКА НАСТРОЕК =====
 async function loadGlobalSettings() {
   try {
@@ -97,12 +111,15 @@ async function loadGlobalSettings() {
   } catch (e) { console.error('Settings load error:', e); }
 }
 
-// ===== ЗАГРУЗКА АДМИНОВ ИЗ D1 =====
 async function loadStaffRoles() {
   try {
     const res = await fetch(`${WORKER_URL}/staff?t=${Date.now()}`, { cache: 'no-store' });
     const data = await res.json();
-    customStaff = data.staff || [];
+    customStaff = (data.staff || []).map(s => ({
+      ...s,
+      username: normNick(s.username),
+      display_username: displayNick(s.display_username || s.username)
+    }));
   } catch (e) { customStaff = []; }
 }
 
@@ -170,14 +187,18 @@ if (!userId) { userId = 'u_' + Math.random().toString(36).slice(2, 10); localSto
 // ===== ПРОФИЛЬ =====
 function getProfileNick() { return localStorage.getItem('prgram_nick') || ''; }
 function setProfileNick(n) { localStorage.setItem('prgram_nick', n); }
-function updateProfileDisplay() { const n = getProfileNick(); const el = document.getElementById('profileNickDisplay'); if (el) el.textContent = n ? '(' + n + ')' : ''; }
+function updateProfileDisplay() {
+  const n = getProfileNick();
+  const el = document.getElementById('profileNickDisplay');
+  if (el) el.textContent = n ? `(@${displayNick(n)})` : '';
+}
 updateProfileDisplay();
 function isLoggedIn() { return localStorage.getItem('prgram_logged_in') === 'true' && !!localStorage.getItem('prgram_auth_token'); }
-function isFounder() { return getProfileNick().replace('@', '').toLowerCase() === 'programvlast'; }
+function isFounder() { return normNick(getProfileNick()) === 'programvlast'; }
 
 // ===== АВТОРИЗАЦИЯ =====
 function getAuthHeaders() {
-  const username = getProfileNick().replace('@', '');
+  const username = normNick(getProfileNick());
   const token = localStorage.getItem('prgram_auth_token') || '';
   return { 'Content-Type': 'application/json', 'X-Auth-User': username, 'X-Auth-Token': token };
 }
@@ -195,19 +216,19 @@ const ADMIN_LIST = {
 
 function getAdminInfo(nick) {
   if (!nick) return null;
-  const uname = nick.replace('@', '').toLowerCase();
-  const custom = customStaff.find(s => s.username.toLowerCase() === uname);
-  if (custom) return { role: custom.role_title, emoji: custom.emoji, roleClass: custom.role_class, rank: custom.rank };
-  const key = '@' + uname;
-  return ADMIN_LIST[Object.keys(ADMIN_LIST).find(k => k.toLowerCase() === key.toLowerCase())] || null;
+  const uname = normNick(nick);
+  const custom = customStaff.find(s => normNick(s.username) === uname);
+  if (custom) return { role: custom.role_title, emoji: custom.emoji, roleClass: custom.role_class, rank: custom.rank, display: custom.display_username || displayNick(custom.username) };
+  const key = Object.keys(ADMIN_LIST).find(k => normNick(k) === uname);
+  return key ? ADMIN_LIST[key] : null;
 }
 
 function getStatusEmoji(nick, remoteEmoji) {
   if (remoteEmoji) return remoteEmoji;
   const info = getAdminInfo(nick);
-  return info ? info.emoji : (localStorage.getItem('prgram_emoji_' + nick) || '');
+  return info ? info.emoji : (localStorage.getItem('prgram_emoji_' + normNick(nick)) || '');
 }
-function setStatusEmoji(nick, emoji) { localStorage.setItem('prgram_emoji_' + nick, emoji); }
+function setStatusEmoji(nick, emoji) { localStorage.setItem('prgram_emoji_' + normNick(nick), emoji); }
 
 function nickWithStatus(nick, remoteEmoji, online, customStatus) {
   const info = getAdminInfo(nick);
@@ -216,7 +237,7 @@ function nickWithStatus(nick, remoteEmoji, online, customStatus) {
   let onlineHtml = '';
   if (online !== undefined) onlineHtml = online ? `<span class="online-dot online"></span><span class="online-text online">В сети</span>` : `<span class="online-dot offline"></span><span class="online-text offline">Оффлайн</span>`;
   let customHtml = customStatus ? `<div class="custom-status">${escapeHtml(customStatus)}</div>` : '';
-  return `${emoji || '👤'} ${escapeHtml(nick || 'Гость')} ${roleHtml}${onlineHtml}${customHtml}`;
+  return `${emoji || '👤'} ${escapeHtml(displayNick(nick || 'Гость'))} ${roleHtml}${onlineHtml}${customHtml}`;
 }
 
 // ===== СОСТАВ =====
@@ -226,26 +247,31 @@ async function renderStaff() {
   try {
     const res = await fetch(`${WORKER_URL}/users?t=${Date.now()}`, { cache: 'no-store' });
     const data = await res.json();
-    (data.users || []).forEach(u => { usersMap[(u.username || '').toLowerCase()] = u; });
+    (data.users || []).forEach(u => { usersMap[normNick(u.username)] = u; });
   } catch (e) {}
   const list = [];
-  Object.entries(ADMIN_LIST).forEach(([nick, info]) => list.push({ nick, info, base: true }));
+  Object.entries(ADMIN_LIST).forEach(([nick, info]) => list.push({ nick: displayNick(nick), info, base: true }));
   customStaff.forEach(cs => {
-    if (!list.find(x => x.nick.replace('@','').toLowerCase() === cs.username.toLowerCase())) {
-      list.push({ nick: '@' + cs.username, info: { role: cs.role_title, emoji: cs.emoji, roleClass: cs.role_class, rank: cs.rank }, base: false });
+    const un = normNick(cs.username);
+    if (!list.find(x => normNick(x.nick) === un)) {
+      list.push({
+        nick: displayNick(cs.display_username || cs.username),
+        info: { role: cs.role_title, emoji: cs.emoji, roleClass: cs.role_class, rank: cs.rank },
+        base: false
+      });
     }
   });
   grid.innerHTML = list.map(({ nick, info, base }) => {
-    const uname = nick.replace('@', '').toLowerCase();
-    const user = usersMap[uname];
+    const un = normNick(nick);
+    const user = usersMap[un];
     const emoji = (user && user.status_emoji) || info.emoji;
     const online = !!(user && user.online);
     const custom = user?.custom_status || '';
     const onlineHtml = online
       ? `<div class="staff-online"><span class="online-dot online"></span><span class="online-text online">В сети</span></div>`
       : `<div class="staff-online"><span class="online-dot offline"></span><span class="online-text offline">Оффлайн</span></div>`;
-    const removeBtn = (!base && editorMode && isFounder()) ? `<button class="staff-remove-btn" data-remove-staff="${escapeHtml(uname)}">×</button>` : '';
-    return `<div class="staff-card">${removeBtn}<div class="staff-avatar">${emoji}</div><div class="staff-info"><div class="staff-nick">${escapeHtml(nick)}</div><div class="staff-role ${info.roleClass}">${info.role}</div>${onlineHtml}${custom ? `<div class="custom-status">${escapeHtml(custom)}</div>` : ''}</div></div>`;
+    const removeBtn = (!base && editorMode && isFounder()) ? `<button class="staff-remove-btn" data-remove-staff="${escapeHtml(un)}">×</button>` : '';
+    return `<div class="staff-card">${removeBtn}<div class="staff-avatar">${emoji}</div><div class="staff-info"><div class="staff-nick">@${escapeHtml(displayNick(nick))}</div><div class="staff-role ${info.roleClass}">${info.role}</div>${onlineHtml}${custom ? `<div class="custom-status">${escapeHtml(custom)}</div>` : ''}</div></div>`;
   }).join('');
   grid.querySelectorAll('[data-remove-staff]').forEach(btn => btn.addEventListener('click', async () => {
     playClick();
@@ -255,11 +281,7 @@ async function renderStaff() {
       const res = await fetch(`${WORKER_URL}/staff/${encodeURIComponent(uname)}`, { method: 'DELETE', headers: getAuthHeaders() });
       if (!res.ok) { alert('Ошибка удаления'); return; }
       await loadStaffRoles();
-      await renderStaff();
-      renderReviews();
-      renderQuestions();
-      renderMyReviews();
-      renderMyQuestions();
+      await renderStaff(); renderReviews(); renderQuestions(); renderMyReviews(); renderMyQuestions();
       alert('Удалено');
     } catch (e) { alert('Ошибка'); }
   }));
@@ -290,8 +312,11 @@ const profileModal = document.getElementById('profileModal');
 document.getElementById('profileBtn')?.addEventListener('click', async () => {
   playClick();
   if (!isLoggedIn()) { document.getElementById('loginModal').classList.add('show'); return; }
-  const nick = getProfileNick(); document.getElementById('profileNickInput').value = nick;
-  const info = getAdminInfo(nick); const group = document.getElementById('statusEmojiGroup'); const customGroup = document.getElementById('customStatusGroup');
+  const nick = getProfileNick();
+  document.getElementById('profileNickInput').value = '@' + displayNick(nick);
+  const info = getAdminInfo(nick);
+  const group = document.getElementById('statusEmojiGroup');
+  const customGroup = document.getElementById('customStatusGroup');
   const roleBadge = document.getElementById('profileRoleBadge');
   if (roleBadge) roleBadge.innerHTML = info ? `<span class="status-tag ${info.roleClass}">${info.role}</span>` : `<span class="status-tag user">Участник</span>`;
   const rainToggle = document.getElementById('rainToggle'); if (rainToggle) rainToggle.checked = localStorage.getItem('prgram_rain_disabled') !== 'true';
@@ -302,12 +327,12 @@ document.getElementById('profileBtn')?.addEventListener('click', async () => {
       try {
         const res = await fetch(`${WORKER_URL}/users?t=${Date.now()}`, { cache: 'no-store' });
         const data = await res.json();
-        const user = (data.users || []).find(u => u.username.toLowerCase() === nick.replace('@', '').toLowerCase());
+        const user = (data.users || []).find(u => normNick(u.username) === normNick(nick));
         document.getElementById('customStatusInput').value = user?.custom_status || '';
       } catch (e) {}
     } else customGroup.style.display = 'none';
   } else { group.style.display = 'none'; customGroup.style.display = 'none'; }
-  const coins = await fetchCoins(nick.replace('@', ''));
+  const coins = await fetchCoins(normNick(nick));
   const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = coins;
   profileModal.classList.add('show');
 });
@@ -323,11 +348,11 @@ document.getElementById('profileSave')?.addEventListener('click', async () => {
   }
   if (info) {
     const emoji = document.getElementById('statusEmojiSelect').value; setStatusEmoji(nick, emoji);
-    try { await fetch(`${WORKER_URL}/status`, { method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ username: nick.replace('@', ''), status_emoji: emoji }) }); } catch (e) {}
+    try { await fetch(`${WORKER_URL}/status`, { method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ username: normNick(nick), status_emoji: emoji }) }); } catch (e) {}
     const customInput = document.getElementById('customStatusInput');
     if (customInput && info.rank >= 5) {
       const cs = customInput.value.trim();
-      try { await fetch(`${WORKER_URL}/custom-status`, { method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ username: nick.replace('@', ''), custom_status: cs }) }); } catch (e) {}
+      try { await fetch(`${WORKER_URL}/custom-status`, { method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ username: normNick(nick), custom_status: cs }) }); } catch (e) {}
     }
   }
   profileModal.classList.remove('show');
@@ -354,7 +379,7 @@ document.getElementById('logoutBtn')?.addEventListener('click', () => {
 document.getElementById('resetCoinsBtn')?.addEventListener('click', async () => {
   playClick();
   if (!confirm('Аннулировать все ваши монеты? Это действие нельзя отменить.')) return;
-  const nick = getProfileNick().replace('@', '');
+  const nick = normNick(getProfileNick());
   if (!nick) { alert('Войди в аккаунт'); return; }
   try {
     const res = await fetch(`${WORKER_URL}/coins/reset`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ username: nick }) });
@@ -387,15 +412,15 @@ document.getElementById('loginSubmit')?.addEventListener('click', async () => {
           clearInterval(loginPoll);
           localStorage.setItem('prgram_logged_in', 'true');
           localStorage.setItem('prgram_auth_token', token);
-          const nick = '@' + (data.username || 'user').toLowerCase();
+          const nick = '@' + displayNick(data.username || 'user');
           setProfileNick(nick);
           updateProfileDisplay();
           document.getElementById('loginModal').classList.remove('show');
-          try { await fetch(`${WORKER_URL}/register`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ username: data.username || '', id: data.user_id || 0, first_name: data.first_name || '' }) }); } catch (e) {}
+          try { await fetch(`${WORKER_URL}/register`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ username: normNick(data.username || ''), id: data.user_id || 0, first_name: data.first_name || '' }) }); } catch (e) {}
           const w = document.getElementById('welcomeOverlay');
           w.classList.add('show');
           setTimeout(() => { w.classList.remove('show'); window.scrollTo({ top: 0, behavior: 'smooth' }); }, 2200);
-          if ((data.username || '').toLowerCase() === 'programvlast') {
+          if (normNick(data.username || '') === 'programvlast') {
             document.getElementById('adminSection').style.display = 'block';
             document.getElementById('adminLink').style.display = 'block';
             updateAdminStats();
@@ -479,7 +504,7 @@ async function updateStatsChart() {
 // ===== TOUCH =====
 async function touchUser() {
   const nick = getProfileNick(); if (!nick) return;
-  try { await fetch(`${WORKER_URL}/register`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ username: nick.replace('@', '') }) }); } catch (e) {}
+  try { await fetch(`${WORKER_URL}/register`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ username: normNick(nick) }) }); } catch (e) {}
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) touchUser(); });
 
@@ -601,7 +626,7 @@ async function renderReviews() {
   list.querySelectorAll('[data-toggle-comments]').forEach(btn => btn.addEventListener('click', () => { playClick(); const id = btn.dataset.toggleComments; const block = list.querySelector(`[data-comments="${id}"]`); if (block) block.classList.toggle('show'); }));
   list.querySelectorAll('[data-r-comment-btn]').forEach(btn => btn.addEventListener('click', async () => {
     playClick(); const id = btn.dataset.rCommentBtn; const card = btn.closest('.review-item'); const text = card.querySelector(`[data-r-comment-input="${id}"]`).value.trim();
-    if (!text) { alert('Напишите комментарий!'); return; } const nick = getProfileNick() || 'Гость';
+    if (!text) { alert('Напишите комментарий!'); return; } const nick = displayNick(getProfileNick() || 'Гость');
     const reviews = await fetchReviews(); const rev = reviews.find(x => x.id === id); if (!rev) return;
     rev.comments = rev.comments || []; rev.comments.push({ id: 'c_' + Date.now(), nick, text, date: Date.now() });
     await updateReview(id, { comments: rev.comments }); await renderReviews(); await renderMyReviews(); const nb = document.querySelector(`[data-comments="${id}"]`); if (nb) nb.classList.add('show');
@@ -609,7 +634,7 @@ async function renderReviews() {
   list.querySelectorAll('[data-c-reply-btn]').forEach(btn => btn.addEventListener('click', async () => {
     playClick(); const cid = btn.dataset.cReplyBtn; const cc = btn.closest('.comment-item'); const reviewCard = btn.closest('.review-item'); const rid = reviewCard.dataset.id;
     const text = cc.querySelector(`[data-c-reply-input="${cid}"]`).value.trim(); const replyTo = cc.querySelector(`[data-c-reply-to="${cid}"]`).value.trim();
-    if (!text) { alert('Напишите ответ!'); return; } const nick = getProfileNick() || 'Гость';
+    if (!text) { alert('Напишите ответ!'); return; } const nick = displayNick(getProfileNick() || 'Гость');
     const reviews = await fetchReviews(); const rev = reviews.find(x => x.id === rid); if (!rev) return;
     rev.comments = rev.comments || []; rev.comments.push({ id: 'c_' + Date.now(), nick, text, replyTo, date: Date.now() });
     await updateReview(rid, { comments: rev.comments }); await renderReviews(); await renderMyReviews(); const nb = document.querySelector(`[data-comments="${rid}"]`); if (nb) nb.classList.add('show');
@@ -632,7 +657,7 @@ async function renderQuestions() {
   list.querySelectorAll('[data-toggle-qcomments]').forEach(btn => btn.addEventListener('click', () => { playClick(); const id = btn.dataset.toggleQcomments; const block = list.querySelector(`[data-qcomments="${id}"]`); if (block) block.classList.toggle('show'); }));
   list.querySelectorAll('[data-q-comment-btn]').forEach(btn => btn.addEventListener('click', async () => {
     playClick(); const id = btn.dataset.qCommentBtn; const card = btn.closest('.question-item'); const text = card.querySelector(`[data-q-comment-input="${id}"]`).value.trim();
-    if (!text) { alert('Напишите комментарий!'); return; } const nick = getProfileNick() || 'Гость';
+    if (!text) { alert('Напишите комментарий!'); return; } const nick = displayNick(getProfileNick() || 'Гость');
     const questions = await fetchQuestions(); const q = questions.find(x => x.id === id); if (!q) return;
     q.comments = q.comments || []; q.comments.push({ id: 'c_' + Date.now(), nick, text, date: Date.now() });
     await updateQuestion(id, { comments: q.comments }); await renderQuestions(); await renderMyQuestions(); const nb = document.querySelector(`[data-qcomments="${id}"]`); if (nb) nb.classList.add('show');
@@ -640,7 +665,7 @@ async function renderQuestions() {
   list.querySelectorAll('[data-cq-reply-btn]').forEach(btn => btn.addEventListener('click', async () => {
     playClick(); const cid = btn.dataset.cqReplyBtn; const cc = btn.closest('.comment-item'); const questionCard = btn.closest('.question-item'); const qid = questionCard.dataset.id;
     const text = cc.querySelector(`[data-cq-reply-input="${cid}"]`).value.trim(); const replyTo = cc.querySelector(`[data-cq-reply-to="${cid}"]`).value.trim();
-    if (!text) { alert('Напишите ответ!'); return; } const nick = getProfileNick() || 'Гость';
+    if (!text) { alert('Напишите ответ!'); return; } const nick = displayNick(getProfileNick() || 'Гость');
     const questions = await fetchQuestions(); const q = questions.find(x => x.id === qid); if (!q) return;
     q.comments = q.comments || []; q.comments.push({ id: 'c_' + Date.now(), nick, text, replyTo, date: Date.now() });
     await updateQuestion(qid, { comments: q.comments }); await renderQuestions(); await renderMyQuestions(); const nb = document.querySelector(`[data-qcomments="${qid}"]`); if (nb) nb.classList.add('show');
@@ -674,7 +699,7 @@ document.getElementById('reviewSubmit')?.addEventListener('click', async () => {
   playClick(); const text = document.getElementById('reviewText').value.trim();
   if (!text) { alert('Напишите отзыв, пожалуйста!'); return; }
   if (!reviewRating) { alert('Поставьте оценку от 1 до 6 звёзд!'); return; }
-  const nick = getProfileNick() || 'Гость'; const tempId = 'temp_' + Date.now();
+  const nick = displayNick(getProfileNick() || 'Гость'); const tempId = 'temp_' + Date.now();
   const optimisticReview = { id: tempId, client_id: tempId, owner: userId, nick, rating: reviewRating, text, comments: [], date: Date.now() };
   localReviews.unshift(optimisticReview); saveLocalCache(); await renderReviews(); await renderMyReviews();
   const ratingGiven = reviewRating; document.getElementById('reviewText').value = ''; reviewRating = 0; document.querySelectorAll('#reviewStars .star').forEach(s => s.classList.remove('active'));
@@ -688,7 +713,7 @@ document.getElementById('questionSubmit')?.addEventListener('click', () => {
   playClick(); const text = document.getElementById('questionText').value.trim();
   if (!text) { alert('Напишите вопрос или предложение!'); return; }
   if (!questionImportance) { alert('Выберите важность вопроса (жучки)!'); return; }
-  const nick = getProfileNick() || 'Гость';
+  const nick = displayNick(getProfileNick() || 'Гость');
   if (questionImportance === 5) { pendingQuestion = { nick, text, importance: questionImportance }; modal.classList.add('show'); }
   else saveQuestion({ nick, text, importance: questionImportance, urgent: false });
 });
@@ -730,15 +755,15 @@ document.getElementById('saveImageEmojis')?.addEventListener('click', async () =
 });
 
 // ===== МОНЕТКИ / ЛИДЕРЫ =====
-async function fetchCoins(username) { try { const res = await fetch(`${WORKER_URL}/coins?username=${encodeURIComponent(username)}`, { cache: 'no-store' }); const data = await res.json(); return data.coins ?? 0; } catch (e) { return 0; } }
-async function addCoins(username, amount) { try { const res = await fetch(`${WORKER_URL}/coins`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ username, amount }) }); const data = await res.json(); return data.coins ?? 0; } catch (e) { return 0; } }
+async function fetchCoins(username) { try { const res = await fetch(`${WORKER_URL}/coins?username=${encodeURIComponent(normNick(username))}`, { cache: 'no-store' }); const data = await res.json(); return data.coins ?? 0; } catch (e) { return 0; } }
+async function addCoins(username, amount) { try { const res = await fetch(`${WORKER_URL}/coins`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ username: normNick(username), amount }) }); const data = await res.json(); return data.coins ?? 0; } catch (e) { return 0; } }
 async function renderLeaderboard() {
   const list = document.getElementById('leaderboardList'); if (!list) return;
   try {
     const res = await fetch(`${WORKER_URL}/leaderboard?t=${Date.now()}`, { cache: 'no-store' });
     const data = await res.json(); const leaders = data.leaders || [];
     if (!leaders.length) { list.innerHTML = '<div class="no-reviews">Пока никто не заработал монетки. Будь первым!</div>'; return; }
-    list.innerHTML = leaders.map(l => `<div class="leaderboard-item ${l.rank <= 3 ? 'top-' + l.rank : ''}"><span class="lb-rank">#${l.rank}</span><span class="lb-nick">@${escapeHtml(l.username)}</span><span class="lb-coins">🪙 ${l.coins}</span></div>`).join('');
+    list.innerHTML = leaders.map(l => `<div class="leaderboard-item ${l.rank <= 3 ? 'top-' + l.rank : ''}"><span class="lb-rank">#${l.rank}</span><span class="lb-nick">@${escapeHtml(displayNick(l.username))}</span><span class="lb-coins">🪙 ${l.coins}</span></div>`).join('');
   } catch (e) {}
 }
 
@@ -803,7 +828,7 @@ document.querySelectorAll('[data-rps]').forEach(btn => btn.addEventListener('cli
 document.getElementById('diceBtn')?.addEventListener('click', async () => {
   if (!requireLoginForGame()) return;
   playClick(); const bet = parseInt(document.getElementById('diceBet').value);
-  if (!bet || bet < 1) { alert('Введи ставку'); return; } const nick = getProfileNick().replace('@', ''); if (!nick) { alert('Войди в аккаунт'); return; }
+  if (!bet || bet < 1) { alert('Введи ставку'); return; } const nick = normNick(getProfileNick()); if (!nick) { alert('Войди в аккаунт'); return; }
   try { const res = await fetch(`${WORKER_URL}/games/dice`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ username: nick, bet }) }); const data = await res.json(); if (data.error) { alert(data.error); return; } document.getElementById('diceResult').textContent = `🎲 ${data.d1} + ${data.d2} = ${data.sum} — ${data.win ? '🎉 Победа! +' + data.payout + ' 🪙' : '😢 Проигрыш'}`; const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = data.coins; renderLeaderboard(); } catch (e) { alert('Ошибка'); }
 });
 
@@ -811,7 +836,7 @@ document.getElementById('rouletteChoice')?.addEventListener('change', (e) => { c
 document.getElementById('rouletteBtn')?.addEventListener('click', async () => {
   if (!requireLoginForGame()) return;
   playClick(); const bet = parseInt(document.getElementById('rouletteBet').value); const choice = document.getElementById('rouletteChoice').value; const number = document.getElementById('rouletteNumber').value;
-  if (!bet || bet < 1) { alert('Введи ставку'); return; } const nick = getProfileNick().replace('@', ''); if (!nick) { alert('Войди в аккаунт'); return; }
+  if (!bet || bet < 1) { alert('Введи ставку'); return; } const nick = normNick(getProfileNick()); if (!nick) { alert('Войди в аккаунт'); return; }
   try { const res = await fetch(`${WORKER_URL}/games/roulette`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ username: nick, bet, choice, number }) }); const data = await res.json(); if (data.error) { alert(data.error); return; } const color = data.number === 0 ? '🟢' : data.isRed ? '🔴' : '⚫'; document.getElementById('rouletteResult').textContent = `🎡 Выпало ${data.number} ${color} — ${data.win ? '🎉 Победа! +' + data.payout + ' 🪙' : '😢 Проигрыш'}`; const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = data.coins; renderLeaderboard(); } catch (e) { alert('Ошибка'); }
 });
 
@@ -821,7 +846,7 @@ function bjCardValue(card) { if (card.value === 'A') return 11; if (['J','Q','K'
 function bjHandTotal(hand) { let total = 0, aces = 0; for (const c of hand) { total += bjCardValue(c); if (c.value === 'A') aces++; } while (total > 21 && aces > 0) { total -= 10; aces--; } return total; }
 function bjRender() { if (!bjState) return; const table = document.getElementById('bjTable'); if (!table) return; const playerCards = bjState.player.map(c => { const red = ['♥','♦'].includes(c.suit); return `<div class="bj-card ${red ? 'red' : ''}">${c.value}<span style="font-size:0.75rem;">${c.suit}</span></div>`; }).join(''); const dealerCards = bjState.dealer.map((c, i) => { const red = ['♥','♦'].includes(c.suit); if (i === 1 && !bjState.dealerRevealed) return `<div class="bj-card back">🂠</div>`; return `<div class="bj-card ${red ? 'red' : ''}">${c.value}<span style="font-size:0.75rem;">${c.suit}</span></div>`; }).join(''); const playerTotal = bjHandTotal(bjState.player); const dealerTotal = bjState.dealerRevealed ? bjHandTotal(bjState.dealer) : '?'; table.innerHTML = `<div class="bj-hand"><span class="bj-label">🃏 Ты:</span><div class="bj-cards">${playerCards}</div><span class="bj-total">${playerTotal}</span></div><div class="bj-hand"><span class="bj-label">🎩 Дилер:</span><div class="bj-cards">${dealerCards}</div><span class="bj-total">${dealerTotal}</span></div>`; }
 function bjUpdateButtons() { const actions = document.getElementById('bjActions'); if (!actions) return; if (!bjState || bjState.finished) { actions.innerHTML = `<button class="btn small" id="bjBtn">🃏 Начать игру</button>`; document.getElementById('bjBtn')?.addEventListener('click', bjStart); } else { actions.innerHTML = `<button class="btn small" id="bjHit">🃏 Ещё карту</button><button class="btn small danger" id="bjStand">✋ Хватит</button>`; document.getElementById('bjHit')?.addEventListener('click', bjHit); document.getElementById('bjStand')?.addEventListener('click', bjStand); } }
-async function bjStart() { if (!requireLoginForGame()) return; playClick(); const bet = parseInt(document.getElementById('bjBet').value); if (!bet || bet < 1) { alert('Введи ставку'); return; } const nick = getProfileNick().replace('@', ''); if (!nick) { alert('Войди в аккаунт'); return; } const coins = await fetchCoins(nick); if (bet > coins) { alert('Недостаточно монет!'); return; } const afterBet = await addCoins(nick, -bet); const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = afterBet; bjState = { bet, nick, deck: bjNewDeck(), player: [], dealer: [], finished: false, dealerRevealed: false }; bjState.player.push(bjState.deck.pop(), bjState.deck.pop()); bjState.dealer.push(bjState.deck.pop(), bjState.deck.pop()); bjRender(); bjUpdateButtons(); if (bjHandTotal(bjState.player) === 21) bjStand(); }
+async function bjStart() { if (!requireLoginForGame()) return; playClick(); const bet = parseInt(document.getElementById('bjBet').value); if (!bet || bet < 1) { alert('Введи ставку'); return; } const nick = normNick(getProfileNick()); if (!nick) { alert('Войди в аккаунт'); return; } const coins = await fetchCoins(nick); if (bet > coins) { alert('Недостаточно монет!'); return; } const afterBet = await addCoins(nick, -bet); const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = afterBet; bjState = { bet, nick, deck: bjNewDeck(), player: [], dealer: [], finished: false, dealerRevealed: false }; bjState.player.push(bjState.deck.pop(), bjState.deck.pop()); bjState.dealer.push(bjState.deck.pop(), bjState.deck.pop()); bjRender(); bjUpdateButtons(); if (bjHandTotal(bjState.player) === 21) bjStand(); }
 async function bjHit() { playClick(); if (!bjState || bjState.finished) return; bjState.player.push(bjState.deck.pop()); bjRender(); if (bjHandTotal(bjState.player) > 21) await bjFinish(false, '😢 Перебор! Проигрыш'); }
 async function bjStand() { playClick(); if (!bjState || bjState.finished) return; bjState.dealerRevealed = true; bjRender(); while (bjHandTotal(bjState.dealer) < 17) { bjState.dealer.push(bjState.deck.pop()); bjRender(); await new Promise(r => setTimeout(r, 500)); } const playerTotal = bjHandTotal(bjState.player); const dealerTotal = bjHandTotal(bjState.dealer); if (dealerTotal > 21) await bjFinish(true, `🎉 Дилер перебрал (${dealerTotal})! Победа!`); else if (playerTotal > dealerTotal) await bjFinish(true, `🎉 Ты победил (${playerTotal} vs ${dealerTotal})!`); else if (playerTotal < dealerTotal) await bjFinish(false, `😢 Дилер победил (${dealerTotal} vs ${playerTotal})`); else await bjFinish(null, `🤝 Ничья (${playerTotal})`); }
 async function bjFinish(win, message) { if (!bjState || bjState.finished) return; bjState.finished = true; bjState.dealerRevealed = true; bjRender(); const resultEl = document.getElementById('bjResult'); if (resultEl) resultEl.textContent = message; const result = win === true ? 'win' : win === null ? 'draw' : 'lose'; try { const res = await fetch(`${WORKER_URL}/games/blackjack/payout`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ bet: bjState.bet, result }) }); const data = await res.json(); if (data.ok) { const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = data.coins; } } catch (e) {} renderLeaderboard(); bjUpdateButtons(); }
@@ -880,16 +905,17 @@ document.getElementById('addStaffCancel')?.addEventListener('click', () => { pla
 document.getElementById('addStaffConfirm')?.addEventListener('click', async () => {
   if (!isFounder()) return;
   playClick();
-  let uname = document.getElementById('newStaffNick').value.trim().replace('@', '');
-  if (!/^[a-zA-Z0-9_]{5,32}$/.test(uname)) { alert('Юзернейм должен быть 5–32 символа, только латиница, цифры и подчёркивания.'); return; }
-  uname = uname.toLowerCase();
+  let unameRaw = document.getElementById('newStaffNick').value.trim().replace('@', '');
+  if (!/^[a-zA-Z0-9_]{3,32}$/.test(unameRaw)) { alert('Юзернейм должен быть 3–32 символа, только латиница, цифры и подчёркивания.'); return; }
+  const display = displayNick(unameRaw);
+  const uname = normNick(unameRaw);
   const roleKey = document.getElementById('newStaffRole').value;
   const roleInfo = ROLE_MAP[roleKey];
   if (!roleInfo) { alert('Неверный ранг'); return; }
   try {
     const res = await fetch(`${WORKER_URL}/staff`, {
       method: 'POST', headers: getAuthHeaders(),
-      body: JSON.stringify({ username: uname, role_key: roleKey, role_title: roleInfo.title, role_class: roleInfo.cls, emoji: roleInfo.emoji, rank: roleInfo.rank })
+      body: JSON.stringify({ username: uname, display_username: display, role_key: roleKey, role_title: roleInfo.title, role_class: roleInfo.cls, emoji: roleInfo.emoji, rank: roleInfo.rank })
     });
     const data = await res.json();
     if (!data.ok) { alert(data.error || 'Ошибка'); return; }
@@ -967,7 +993,7 @@ document.getElementById('uploadBackupInput')?.addEventListener('change', async (
   });
 })();
 
-if (localStorage.getItem('prgram_logged_in') === 'true' && getProfileNick() === '@programvlast') {
+if (localStorage.getItem('prgram_logged_in') === 'true' && isFounder()) {
   document.getElementById('adminSection').style.display = 'block';
   document.getElementById('adminLink').style.display = 'block';
 }
