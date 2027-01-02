@@ -38,6 +38,11 @@ let customStaff = [];
 let siteTexts = {};
 let editorMode = false;
 
+// ===== КАПЧА =====
+let captchaId = null;
+let captchaLevel = 1;
+let captchaPuzzleTarget = 50;
+
 const RAIN_SETS = {
   dark: [], light: [],
   cyberpunk: ['💜','💗','⚡','🌀','💎'],
@@ -66,18 +71,14 @@ const ROLE_MAP = {
 };
 
 // ===== ХЕЛПЕРЫ =====
-function normNick(nick) {
-  return String(nick || '').replace('@', '').trim().toLowerCase();
-}
+function normNick(nick) { return String(nick || '').replace('@', '').trim().toLowerCase(); }
 function displayNick(nick) {
   const raw = String(nick || '').replace('@', '').trim();
   if (!raw) return 'Гость';
   if (raw.toLowerCase() === 'programvlast') return 'Programvlast';
   return raw;
 }
-function isSafeNick(nick) {
-  return /^[a-zA-Z0-9_]{3,32}$/.test(String(nick || '').replace('@', ''));
-}
+function isSafeNick(nick) { return /^[a-zA-Z0-9_]{3,32}$/.test(String(nick || '').replace('@', '')); }
 
 // ===== ЗАГРУЗКА НАСТРОЕК =====
 async function loadGlobalSettings() {
@@ -97,6 +98,8 @@ async function loadGlobalSettings() {
     const fwVal = document.getElementById('fontWeightVal'); if (fwVal) fwVal.textContent = textWeight;
     const nSlider = document.getElementById('neonSlider'); if (nSlider) nSlider.value = neon;
     const nVal = document.getElementById('neonVal'); if (nVal) nVal.textContent = neon;
+    const capSel = document.getElementById('captchaLevelSelect'); if (capSel) capSel.value = settings.captcha_level || '1';
+    const monTog = document.getElementById('monitorToggle'); if (monTog) monTog.checked = settings.monitoring_enabled !== 'false';
     if (customEmojis.length) RAIN_SETS.custom = customEmojis;
     applySiteTexts();
     const userTheme = localStorage.getItem('prgram_theme');
@@ -105,8 +108,7 @@ async function loadGlobalSettings() {
     else if (globalTheme && globalTheme !== 'dark' && globalTheme !== 'light') effectiveTheme = globalTheme;
     else effectiveTheme = userTheme || 'dark';
     document.documentElement.setAttribute('data-theme', effectiveTheme);
-    const btn = document.getElementById('themeBtn');
-    if (btn) btn.textContent = effectiveTheme === 'dark' ? '🌙' : '☀️';
+    const btn = document.getElementById('themeBtn'); if (btn) btn.textContent = effectiveTheme === 'dark' ? '🌙' : '☀️';
     if (localStorage.getItem('prgram_rain_disabled') !== 'true') startEmojiRain(effectiveTheme);
   } catch (e) { console.error('Settings load error:', e); }
 }
@@ -187,11 +189,7 @@ if (!userId) { userId = 'u_' + Math.random().toString(36).slice(2, 10); localSto
 // ===== ПРОФИЛЬ =====
 function getProfileNick() { return localStorage.getItem('prgram_nick') || ''; }
 function setProfileNick(n) { localStorage.setItem('prgram_nick', n); }
-function updateProfileDisplay() {
-  const n = getProfileNick();
-  const el = document.getElementById('profileNickDisplay');
-  if (el) el.textContent = n ? `(@${displayNick(n)})` : '';
-}
+function updateProfileDisplay() { const n = getProfileNick(); const el = document.getElementById('profileNickDisplay'); if (el) el.textContent = n ? `(@${displayNick(n)})` : ''; }
 updateProfileDisplay();
 function isLoggedIn() { return localStorage.getItem('prgram_logged_in') === 'true' && !!localStorage.getItem('prgram_auth_token'); }
 function isFounder() { return normNick(getProfileNick()) === 'programvlast'; }
@@ -271,18 +269,51 @@ async function renderStaff() {
       ? `<div class="staff-online"><span class="online-dot online"></span><span class="online-text online">В сети</span></div>`
       : `<div class="staff-online"><span class="online-dot offline"></span><span class="online-text offline">Оффлайн</span></div>`;
     const removeBtn = (!base && editorMode && isFounder()) ? `<button class="staff-remove-btn" data-remove-staff="${escapeHtml(un)}">×</button>` : '';
-    return `<div class="staff-card">${removeBtn}<div class="staff-avatar">${emoji}</div><div class="staff-info"><div class="staff-nick">@${escapeHtml(displayNick(nick))}</div><div class="staff-role ${info.roleClass}">${info.role}</div>${onlineHtml}${custom ? `<div class="custom-status">${escapeHtml(custom)}</div>` : ''}</div></div>`;
+    let roleSelect = '';
+    if (editorMode && isFounder()) {
+      const currentKey = Object.keys(ROLE_MAP).find(k => ROLE_MAP[k].cls === info.roleClass) || 'helper';
+      roleSelect = `<select class="form-input staff-role-select" data-edit-role="${escapeHtml(un)}">
+        ${Object.keys(ROLE_MAP).map(rk => `<option value="${rk}" ${rk === currentKey ? 'selected' : ''}>${ROLE_MAP[rk].title}</option>`).join('')}
+      </select><button class="btn small" data-save-role="${escapeHtml(un)}">💾 Сохранить ранг</button>`;
+    }
+    return `<div class="staff-card">${removeBtn}<div class="staff-avatar">${emoji}</div><div class="staff-info"><div class="staff-nick">@${escapeHtml(displayNick(nick))}</div><div class="staff-role ${info.roleClass}">${info.role}</div>${onlineHtml}${custom ? `<div class="custom-status">${escapeHtml(custom)}</div>` : ''}${roleSelect}</div></div>`;
   }).join('');
   grid.querySelectorAll('[data-remove-staff]').forEach(btn => btn.addEventListener('click', async () => {
-    playClick();
-    const uname = btn.dataset.removeStaff;
+    playClick(); const uname = btn.dataset.removeStaff;
     if (!confirm(`Удалить @${uname} из состава и снять роль?`)) return;
     try {
+      if (!(await require2FA('staff_delete'))) return;
       const res = await fetch(`${WORKER_URL}/staff/${encodeURIComponent(uname)}`, { method: 'DELETE', headers: getAuthHeaders() });
       if (!res.ok) { alert('Ошибка удаления'); return; }
       await loadStaffRoles();
       await renderStaff(); renderReviews(); renderQuestions(); renderMyReviews(); renderMyQuestions();
       alert('Удалено');
+    } catch (e) { alert('Ошибка'); }
+  }));
+  grid.querySelectorAll('[data-save-role]').forEach(btn => btn.addEventListener('click', async () => {
+    if (!isFounder()) return;
+    playClick();
+    const un = btn.dataset.saveRole;
+    const select = grid.querySelector(`[data-edit-role="${un}"]`);
+    const roleKey = select?.value;
+    const roleInfo = ROLE_MAP[roleKey];
+    if (!roleInfo) { alert('Неверный ранг'); return; }
+    try {
+      if (!(await require2FA('staff_update'))) return;
+      const res = await fetch(`${WORKER_URL}/staff`, {
+        method: 'PUT', headers: getAuthHeaders(),
+        body: JSON.stringify({
+          username: un,
+          role_key: roleKey,
+          role_title: roleInfo.title,
+          role_class: roleInfo.cls,
+          emoji: roleInfo.emoji,
+          rank: roleInfo.rank
+        })
+      });
+      if (!res.ok) { alert('Ошибка обновления'); return; }
+      await loadStaffRoles(); await renderStaff(); renderReviews(); renderQuestions();
+      alert('Ранг обновлён!');
     } catch (e) { alert('Ошибка'); }
   }));
 }
@@ -348,11 +379,22 @@ document.getElementById('profileSave')?.addEventListener('click', async () => {
   }
   if (info) {
     const emoji = document.getElementById('statusEmojiSelect').value; setStatusEmoji(nick, emoji);
-    try { await fetch(`${WORKER_URL}/status`, { method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ username: normNick(nick), status_emoji: emoji }) }); } catch (e) {}
+    try {
+      const res = await fetch(`${WORKER_URL}/status`, {
+        method: 'PUT', headers: getAuthHeaders(),
+        body: JSON.stringify({ username: normNick(nick), status_emoji: emoji })
+      });
+      if (!res.ok) console.warn('status save failed', res.status);
+    } catch (e) {}
     const customInput = document.getElementById('customStatusInput');
     if (customInput && info.rank >= 5) {
       const cs = customInput.value.trim();
-      try { await fetch(`${WORKER_URL}/custom-status`, { method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ username: normNick(nick), custom_status: cs }) }); } catch (e) {}
+      try {
+        await fetch(`${WORKER_URL}/custom-status`, {
+          method: 'PUT', headers: getAuthHeaders(),
+          body: JSON.stringify({ username: normNick(nick), custom_status: cs })
+        });
+      } catch (e) {}
     }
   }
   profileModal.classList.remove('show');
@@ -382,6 +424,7 @@ document.getElementById('resetCoinsBtn')?.addEventListener('click', async () => 
   const nick = normNick(getProfileNick());
   if (!nick) { alert('Войди в аккаунт'); return; }
   try {
+    if (!(await require2FA('coins_reset'))) return;
     const res = await fetch(`${WORKER_URL}/coins/reset`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ username: nick }) });
     const data = await res.json();
     if (data.ok) {
@@ -445,6 +488,77 @@ function requireLoginForGame() {
 document.getElementById('gameLoginCancel')?.addEventListener('click', () => { playClick(); document.getElementById('gameLoginModal').classList.remove('show'); });
 document.getElementById('gameLoginGo')?.addEventListener('click', () => { playClick(); document.getElementById('gameLoginModal').classList.remove('show'); document.getElementById('loginModal').classList.add('show'); });
 
+// ===== 2FA =====
+async function require2FA(action) {
+  try {
+    const req = await fetch(`${WORKER_URL}/2fa/request`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ action }) });
+    const data = await req.json();
+    if (!data.ok) { alert(data.error || 'Ошибка запроса 2FA'); return false; }
+  } catch (e) { alert('Ошибка 2FA'); return false; }
+  const code = prompt(`Введи 6-значный код из Telegram для действия: ${action}`);
+  if (!code) return false;
+  try {
+    const v = await fetch(`${WORKER_URL}/2fa/verify`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ code, action }) });
+    const vd = await v.json();
+    if (!vd.ok) { alert('Неверный или просроченный код'); return false; }
+    return true;
+  } catch (e) { alert('Ошибка проверки 2FA'); return false; }
+}
+
+// ===== КАПЧА =====
+async function openCaptcha() {
+  try {
+    const res = await fetch(`${WORKER_URL}/captcha?t=${Date.now()}`);
+    const data = await res.json();
+    captchaId = data.id;
+    captchaLevel = data.level;
+    document.getElementById('captchaQuestion').textContent = data.question || '';
+    document.getElementById('captchaAnswer').style.display = (captchaLevel === 1) ? 'block' : 'none';
+    document.getElementById('captchaPuzzleWrap').style.display = (captchaLevel >= 2) ? 'block' : 'none';
+    const canvas = document.getElementById('captchaCanvas');
+    if (captchaLevel >= 2) {
+      canvas.style.display = 'block';
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = 'rgba(108,140,255,0.15)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#6c8cff';
+      ctx.fillRect(40, 30, 40, 40);
+      ctx.fillStyle = '#f472b6';
+      const x = 200 + Math.random() * 40;
+      captchaPuzzleTarget = x;
+      ctx.fillRect(x, 30, 40, 40);
+    } else canvas.style.display = 'none';
+    document.getElementById('captchaModal').classList.add('show');
+  } catch (e) { alert('Ошибка капчи'); }
+}
+document.getElementById('captchaCancel')?.addEventListener('click', () => { playClick(); document.getElementById('captchaModal').classList.remove('show'); });
+document.getElementById('captchaSlider')?.addEventListener('input', (e) => {
+  const canvas = document.getElementById('captchaCanvas');
+  if (!canvas || captchaLevel < 2) return;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = 'rgba(108,140,255,0.15)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#6c8cff';
+  ctx.fillRect(40, 30, 40, 40);
+  ctx.fillStyle = '#f472b6';
+  ctx.fillRect(Number(e.target.value) * 2, 30, 40, 40);
+});
+document.getElementById('captchaSubmit')?.addEventListener('click', async () => {
+  const answer = document.getElementById('captchaAnswer').value.trim();
+  const sliderVal = Number(document.getElementById('captchaSlider').value) * 2;
+  const payload = { id: captchaId, answer, slider: sliderVal, target: captchaPuzzleTarget };
+  try {
+    const res = await fetch(`${WORKER_URL}/captcha/verify`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data.ok) { document.getElementById('captchaModal').classList.remove('show'); alert('Проверка пройдена'); }
+    else alert('Неверно');
+  } catch (e) { alert('Ошибка проверки'); }
+});
+
 // ===== СТАТИСТИКА =====
 async function updateAdminStats() {
   try {
@@ -471,7 +585,7 @@ async function updateStatsChart() {
   if (!canvas) return;
   let data = null;
   try {
-    const res = await fetch(`${WORKER_URL}/stats/chart?t=${Date.now()}`, { cache: 'no-store' });
+    const res = await fetch(`${WORKER_URL}/stats/chart?t=${Date.now()}`, { cache: 'no-store', headers: getAuthHeaders() });
     if (res.ok) data = await res.json();
   } catch (e) {}
   const norm = ensureSevenDays(data);
@@ -500,6 +614,38 @@ async function updateStatsChart() {
     }
   });
 }
+
+// ===== МОНИТОРИНГ =====
+async function loadMonitor() {
+  try {
+    const res = await fetch(`${WORKER_URL}/monitor/stats?t=${Date.now()}`, { headers: getAuthHeaders() });
+    const data = await res.json();
+    const list = document.getElementById('monitorList');
+    if (!list) return;
+    list.innerHTML = (data.requests || []).slice(0, 50).map(r =>
+      `<div>${new Date(r.ts).toLocaleTimeString()} — ${escapeHtml(r.method)} ${escapeHtml(r.path)} (${r.status})</div>`
+    ).join('') || '<div>Пока пусто</div>';
+  } catch (e) {}
+}
+document.getElementById('monitorToggle')?.addEventListener('change', async (e) => {
+  playClick();
+  try {
+    await fetch(`${WORKER_URL}/monitor/toggle`, {
+      method: 'POST', headers: getAuthHeaders(),
+      body: JSON.stringify({ enabled: e.target.checked })
+    });
+  } catch (e) {}
+});
+document.getElementById('loadMonitorBtn')?.addEventListener('click', () => { playClick(); loadMonitor(); });
+
+document.getElementById('saveCaptchaLevel')?.addEventListener('click', async () => {
+  playClick();
+  const val = document.getElementById('captchaLevelSelect')?.value || '1';
+  try {
+    await fetch(`${WORKER_URL}/settings`, { method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ captcha_level: val }) });
+    alert('Уровень капчи: ' + val);
+  } catch (e) { alert('Ошибка'); }
+});
 
 // ===== TOUCH =====
 async function touchUser() {
@@ -959,6 +1105,7 @@ document.getElementById('uploadBackupInput')?.addEventListener('change', async (
   reader.onload = async (ev) => {
     try {
       const json = JSON.parse(ev.target.result);
+      if (!(await require2FA('backup_restore'))) return;
       const res = await fetch(`${WORKER_URL}/backup/restore`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify(json) });
       const data = await res.json();
       if (data.ok) { alert('Бэкап восстановлен! Все пользователи будут оффлайн до следующего входа.'); location.reload(); }
