@@ -22,14 +22,12 @@ function playClick() {
 const WORKER_URL = 'https://prgram-auth.pen819840.workers.dev';
 const BOT_USERNAME = 'Vhod_on_site_bot';
 
-// ===== АВТОСБРОС СТАРОЙ СЕССИИ БЕЗ ТОКЕНА =====
 if (localStorage.getItem('prgram_logged_in') === 'true' && !localStorage.getItem('prgram_auth_token')) {
   localStorage.removeItem('prgram_logged_in');
   localStorage.removeItem('prgram_nick');
   console.warn('Старая сессия без токена сброшена. Войдите заново.');
 }
 
-// ===== ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ =====
 let globalTheme = 'dark';
 let rainInterval = null;
 let customEmojis = [];
@@ -38,7 +36,6 @@ let customStaff = [];
 let siteTexts = {};
 let editorMode = false;
 
-// ===== КАПЧА =====
 let captchaId = null;
 let captchaLevel = 1;
 let captchaPuzzleTarget = 50;
@@ -70,7 +67,6 @@ const ROLE_MAP = {
   'owner': { title: 'Владелец', cls: 'owner', emoji: '👑', rank: 10 }
 };
 
-// ===== ХЕЛПЕРЫ =====
 function normNick(nick) { return String(nick || '').replace('@', '').trim().toLowerCase(); }
 function displayNick(nick) {
   const raw = String(nick || '').replace('@', '').trim();
@@ -80,7 +76,6 @@ function displayNick(nick) {
 }
 function isSafeNick(nick) { return /^[a-zA-Z0-9_]{3,32}$/.test(String(nick || '').replace('@', '')); }
 
-// ===== ЗАГРУЗКА НАСТРОЕК =====
 async function loadGlobalSettings() {
   try {
     const res = await fetch(`${WORKER_URL}/settings?t=${Date.now()}`, { cache: 'no-store' });
@@ -132,7 +127,6 @@ function applySiteTexts() {
   });
 }
 
-// ===== ЭМОДЗИ-ДОЖДЬ =====
 function ensureRainContainer() {
   let container = document.getElementById('emojiRain');
   if (!container) { container = document.createElement('div'); container.id = 'emojiRain'; document.body.appendChild(container); }
@@ -177,16 +171,13 @@ function createClickEffect(x, y, content, isImage) {
   fx.style.left = x + 'px'; fx.style.top = y + 'px'; document.body.appendChild(fx); setTimeout(() => fx.remove(), 700);
 }
 
-// ===== ХРАНИЛИЩЕ =====
 function getStore(key) { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { return []; } }
 function setStore(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
 function escapeHtml(str) { return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s])); }
 
-// ===== ID ПОЛЬЗОВАТЕЛЯ =====
 let userId = localStorage.getItem('prgram_user_id');
 if (!userId) { userId = 'u_' + Math.random().toString(36).slice(2, 10); localStorage.setItem('prgram_user_id', userId); }
 
-// ===== ПРОФИЛЬ =====
 function getProfileNick() { return localStorage.getItem('prgram_nick') || ''; }
 function setProfileNick(n) { localStorage.setItem('prgram_nick', n); }
 function updateProfileDisplay() { const n = getProfileNick(); const el = document.getElementById('profileNickDisplay'); if (el) el.textContent = n ? `(@${displayNick(n)})` : ''; }
@@ -194,14 +185,12 @@ updateProfileDisplay();
 function isLoggedIn() { return localStorage.getItem('prgram_logged_in') === 'true' && !!localStorage.getItem('prgram_auth_token'); }
 function isFounder() { return normNick(getProfileNick()) === 'programvlast'; }
 
-// ===== АВТОРИЗАЦИЯ =====
 function getAuthHeaders() {
   const username = normNick(getProfileNick());
   const token = localStorage.getItem('prgram_auth_token') || '';
   return { 'Content-Type': 'application/json', 'X-Auth-User': username, 'X-Auth-Token': token };
 }
 
-// ===== БАЗОВЫЙ СПИСОК АДМИНОВ =====
 const ADMIN_LIST = {
   '@Programvlast': { role: 'Основатель', emoji: '👑', roleClass: 'founder', rank: 10 },
   '@Jester528': { role: 'Совлд', emoji: '🤝', roleClass: 'so-owner', rank: 9 },
@@ -238,7 +227,6 @@ function nickWithStatus(nick, remoteEmoji, online, customStatus) {
   return `${emoji || '👤'} ${escapeHtml(displayNick(nick || 'Гость'))} ${roleHtml}${onlineHtml}${customHtml}`;
 }
 
-// ===== СОСТАВ =====
 async function renderStaff() {
   const grid = document.getElementById('staffGrid'); if (!grid) return;
   let usersMap = {};
@@ -318,7 +306,6 @@ async function renderStaff() {
   }));
 }
 
-// ===== ТЕМА =====
 function applyUserTheme(theme) {
   localStorage.setItem('prgram_theme', theme);
   let effective;
@@ -330,7 +317,6 @@ function applyUserTheme(theme) {
   startEmojiRain(effective);
 }
 
-// ===== БУРГЕР =====
 const burgerBtn = document.getElementById('burgerBtn');
 const drawer = document.getElementById('drawer');
 const drawerOverlay = document.getElementById('drawerOverlay');
@@ -338,7 +324,6 @@ burgerBtn?.addEventListener('click', () => { playClick(); burgerBtn.classList.to
 drawerOverlay?.addEventListener('click', () => { burgerBtn.classList.remove('open'); drawer.classList.remove('open'); drawerOverlay.classList.remove('show'); });
 drawer?.querySelectorAll('a').forEach(a => a.addEventListener('click', () => { burgerBtn.classList.remove('open'); drawer.classList.remove('open'); drawerOverlay.classList.remove('show'); }));
 
-// ===== ПРОФИЛЬ =====
 const profileModal = document.getElementById('profileModal');
 document.getElementById('profileBtn')?.addEventListener('click', async () => {
   playClick();
@@ -401,7 +386,6 @@ document.getElementById('profileSave')?.addEventListener('click', async () => {
   await renderStaff(); renderReviews(); renderQuestions(); renderMyReviews(); renderMyQuestions();
 });
 
-// ===== ВЫХОД =====
 document.getElementById('logoutBtn')?.addEventListener('click', () => {
   playClick();
   if (!confirm('Выйти из аккаунта? Придётся заново войти через Telegram.')) return;
@@ -417,7 +401,6 @@ document.getElementById('logoutBtn')?.addEventListener('click', () => {
   alert('Вы вышли из аккаунта. Теперь войдите заново через Telegram.');
 });
 
-// ===== АННУЛИРОВАТЬ МОНЕТЫ =====
 document.getElementById('resetCoinsBtn')?.addEventListener('click', async () => {
   playClick();
   if (!confirm('Аннулировать все ваши монеты? Это действие нельзя отменить.')) return;
@@ -435,14 +418,18 @@ document.getElementById('resetCoinsBtn')?.addEventListener('click', async () => 
   } catch (e) { alert('Ошибка соединения'); }
 });
 
-// ===== ВХОД =====
 let loginPoll = null;
-document.getElementById('loginSubmit')?.addEventListener('click', async () => {
+document.getElementById('loginSubmit')?.addEventListener('click', async (e) => {
   playClick();
+  const btn = e.currentTarget;
+  if (btn.disabled) return;
+  btn.disabled = true; setTimeout(() => btn.disabled = false, 2000);
   try {
     const res = await fetch(`${WORKER_URL}/create-token`, { cache: 'no-store' });
-    const { token } = await res.json();
-    if (!token) { alert('Ошибка создания токена'); return; }
+    if (res.status === 429) { alert('Слишком много попыток. Подожди минуту.'); return; }
+    const data = await res.json();
+    const token = data.token;
+    if (!token) { alert(data.error ? 'Ошибка сервера: ' + data.error : 'Ошибка создания токена'); return; }
     window.open(`https://t.me/${BOT_USERNAME}?start=${token}`, '_blank');
     let attempts = 0;
     loginPoll = setInterval(async () => {
@@ -450,20 +437,20 @@ document.getElementById('loginSubmit')?.addEventListener('click', async () => {
       if (attempts > 60) { clearInterval(loginPoll); alert('Время ожидания истекло.'); return; }
       try {
         const r = await fetch(`${WORKER_URL}/check-token?token=${token}`, { cache: 'no-store' });
-        const data = await r.json();
-        if (data.status === 'confirmed') {
+        const d = await r.json();
+        if (d.status === 'confirmed') {
           clearInterval(loginPoll);
           localStorage.setItem('prgram_logged_in', 'true');
           localStorage.setItem('prgram_auth_token', token);
-          const nick = '@' + displayNick(data.username || 'user');
+          const nick = '@' + displayNick(d.username || 'user');
           setProfileNick(nick);
           updateProfileDisplay();
           document.getElementById('loginModal').classList.remove('show');
-          try { await fetch(`${WORKER_URL}/register`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ username: normNick(data.username || ''), id: data.user_id || 0, first_name: data.first_name || '' }) }); } catch (e) {}
+          try { await fetch(`${WORKER_URL}/register`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ username: normNick(d.username || ''), id: d.user_id || 0, first_name: d.first_name || '' }) }); } catch (e) {}
           const w = document.getElementById('welcomeOverlay');
           w.classList.add('show');
           setTimeout(() => { w.classList.remove('show'); window.scrollTo({ top: 0, behavior: 'smooth' }); }, 2200);
-          if (normNick(data.username || '') === 'programvlast') {
+          if (normNick(d.username || '') === 'programvlast') {
             document.getElementById('adminSection').style.display = 'block';
             document.getElementById('adminLink').style.display = 'block';
             updateAdminStats();
@@ -479,7 +466,6 @@ document.getElementById('loginSubmit')?.addEventListener('click', async () => {
 });
 document.getElementById('loginCancel')?.addEventListener('click', () => { playClick(); if (loginPoll) clearInterval(loginPoll); document.getElementById('loginModal').classList.remove('show'); });
 
-// ===== ИГРЫ: ТОЛЬКО АВТОРИЗОВАННЫМ =====
 function requireLoginForGame() {
   if (isLoggedIn()) return true;
   document.getElementById('gameLoginModal').classList.add('show');
@@ -488,7 +474,6 @@ function requireLoginForGame() {
 document.getElementById('gameLoginCancel')?.addEventListener('click', () => { playClick(); document.getElementById('gameLoginModal').classList.remove('show'); });
 document.getElementById('gameLoginGo')?.addEventListener('click', () => { playClick(); document.getElementById('gameLoginModal').classList.remove('show'); document.getElementById('loginModal').classList.add('show'); });
 
-// ===== 2FA =====
 async function require2FA(action) {
   try {
     const req = await fetch(`${WORKER_URL}/2fa/request`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ action }) });
@@ -505,7 +490,6 @@ async function require2FA(action) {
   } catch (e) { alert('Ошибка проверки 2FA'); return false; }
 }
 
-// ===== КАПЧА =====
 async function openCaptcha() {
   try {
     const res = await fetch(`${WORKER_URL}/captcha?t=${Date.now()}`);
@@ -558,17 +542,30 @@ document.getElementById('captchaSubmit')?.addEventListener('click', async () => 
     else alert('Неверно');
   } catch (e) { alert('Ошибка проверки'); }
 });
+document.getElementById('testCaptchaBtn')?.addEventListener('click', () => { playClick(); openCaptcha(); });
 
-// ===== СТАТИСТИКА =====
 async function updateAdminStats() {
+  let statsOk = false;
   try {
-    const res = await fetch(`${WORKER_URL}/stats?t=${Date.now()}`, { cache: 'no-store' });
-    const data = await res.json();
-    document.getElementById('statUsers').textContent = data.users ?? 0;
-    document.getElementById('statRegistered').textContent = data.registered ?? 0;
-    document.getElementById('statOnline').textContent = data.online ?? 0;
+    const res = await fetch(`${WORKER_URL}/stats?t=${Date.now()}`, { cache: 'no-store', headers: getAuthHeaders() });
+    if (res.ok) {
+      const data = await res.json();
+      document.getElementById('statUsers').textContent = data.users ?? 0;
+      document.getElementById('statRegistered').textContent = data.registered ?? 0;
+      document.getElementById('statOnline').textContent = data.online ?? 0;
+      statsOk = true;
+    }
   } catch (e) {}
-  await updateStatsChart();
+  const chartData = await updateStatsChart();
+  if (!statsOk && chartData) {
+    const { users = [], reviews = [], questions = [] } = chartData;
+    const totalUsers = users.reduce((a,b)=>a+b,0);
+    document.getElementById('statUsers').textContent = totalUsers;
+    document.getElementById('statRegistered').textContent = totalUsers;
+    document.getElementById('statOnline').textContent = users[users.length-1] ?? 0;
+    const elR = document.getElementById('statReviews'); if (elR) elR.textContent = reviews.reduce((a,b)=>a+b,0);
+    const elQ = document.getElementById('statQuestions'); if (elQ) elQ.textContent = questions.reduce((a,b)=>a+b,0);
+  }
 }
 
 let statsChart = null;
@@ -581,41 +578,41 @@ function ensureSevenDays(data) {
 }
 
 async function updateStatsChart() {
-  const canvas = document.getElementById('statsChart');
-  if (!canvas) return;
+  const canvas = document.getElementById('statsChart'); if (!canvas) return null;
   let data = null;
   try {
     const res = await fetch(`${WORKER_URL}/stats/chart?t=${Date.now()}`, { cache: 'no-store', headers: getAuthHeaders() });
     if (res.ok) data = await res.json();
   } catch (e) {}
   const norm = ensureSevenDays(data);
-  if (typeof Chart === 'undefined') return;
-  if (statsChart) { statsChart.destroy(); statsChart = null; }
-  statsChart = new Chart(canvas, {
-    type: 'line',
-    data: {
-      labels: norm.labels,
-      datasets: [
-        { label: 'Пользователи', data: norm.users, borderColor: '#6c8cff', backgroundColor: 'rgba(108,140,255,0.15)', borderWidth: 3, tension: 0.4, fill: false, pointBackgroundColor: '#6c8cff', pointBorderColor: '#fff', pointRadius: 5, pointHoverRadius: 7 },
-        { label: 'Отзывы', data: norm.reviews, borderColor: '#a78bfa', backgroundColor: 'rgba(167,139,250,0.15)', borderWidth: 3, tension: 0.4, fill: false, pointBackgroundColor: '#a78bfa', pointBorderColor: '#fff', pointRadius: 5, pointHoverRadius: 7 },
-        { label: 'Вопросы', data: norm.questions, borderColor: '#f472b6', backgroundColor: 'rgba(244,114,182,0.15)', borderWidth: 3, tension: 0.4, fill: false, pointBackgroundColor: '#f472b6', pointBorderColor: '#fff', pointRadius: 5, pointHoverRadius: 7 }
-      ]
-    },
-    options: {
-      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: { position: 'bottom', labels: { color: '#e0e6f0', boxWidth: 16, boxHeight: 3, padding: 14, font: { size: 13, weight: '600' }, usePointStyle: true, pointStyle: 'line' } },
-        tooltip: { backgroundColor: 'rgba(20,26,46,0.95)', borderColor: '#6c8cff', borderWidth: 1, titleColor: '#e0e6f0', bodyColor: '#b0b8d0', padding: 12, cornerRadius: 10 }
+  if (typeof Chart !== 'undefined') {
+    if (statsChart) { statsChart.destroy(); statsChart = null; }
+    statsChart = new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels: norm.labels,
+        datasets: [
+          { label: 'Пользователи', data: norm.users, borderColor: '#6c8cff', backgroundColor: 'rgba(108,140,255,0.15)', borderWidth: 3, tension: 0.4, fill: false, pointBackgroundColor: '#6c8cff', pointBorderColor: '#fff', pointRadius: 5, pointHoverRadius: 7 },
+          { label: 'Отзывы', data: norm.reviews, borderColor: '#a78bfa', backgroundColor: 'rgba(167,139,250,0.15)', borderWidth: 3, tension: 0.4, fill: false, pointBackgroundColor: '#a78bfa', pointBorderColor: '#fff', pointRadius: 5, pointHoverRadius: 7 },
+          { label: 'Вопросы', data: norm.questions, borderColor: '#f472b6', backgroundColor: 'rgba(244,114,182,0.15)', borderWidth: 3, tension: 0.4, fill: false, pointBackgroundColor: '#f472b6', pointBorderColor: '#fff', pointRadius: 5, pointHoverRadius: 7 }
+        ]
       },
-      scales: {
-        x: { ticks: { color: '#8a94b0', font: { size: 11 } }, grid: { color: 'rgba(108,140,255,0.08)' } },
-        y: { beginAtZero: true, ticks: { color: '#8a94b0', stepSize: 1, font: { size: 11 } }, grid: { color: 'rgba(108,140,255,0.08)' } }
+      options: {
+        responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'bottom', labels: { color: '#e0e6f0', boxWidth: 16, boxHeight: 3, padding: 14, font: { size: 13, weight: '600' }, usePointStyle: true, pointStyle: 'line' } },
+          tooltip: { backgroundColor: 'rgba(20,26,46,0.95)', borderColor: '#6c8cff', borderWidth: 1, titleColor: '#e0e6f0', bodyColor: '#b0b8d0', padding: 12, cornerRadius: 10 }
+        },
+        scales: {
+          x: { ticks: { color: '#8a94b0', font: { size: 11 } }, grid: { color: 'rgba(108,140,255,0.08)' } },
+          y: { beginAtZero: true, ticks: { color: '#8a94b0', stepSize: 1, font: { size: 11 } }, grid: { color: 'rgba(108,140,255,0.08)' } }
+        }
       }
-    }
-  });
+    });
+  }
+  return norm;
 }
 
-// ===== МОНИТОРИНГ =====
 async function loadMonitor() {
   try {
     const res = await fetch(`${WORKER_URL}/monitor/stats?t=${Date.now()}`, { headers: getAuthHeaders() });
@@ -623,8 +620,18 @@ async function loadMonitor() {
     const list = document.getElementById('monitorList');
     if (!list) return;
     list.innerHTML = (data.requests || []).slice(0, 50).map(r =>
-      `<div>${new Date(r.ts).toLocaleTimeString()} — ${escapeHtml(r.method)} ${escapeHtml(r.path)} (${r.status})</div>`
+      `<div style="display:flex; gap:8px; align-items:center; border-bottom:1px solid var(--border); padding:4px 0;">
+         <span>${new Date(r.ts).toLocaleTimeString()} — ${escapeHtml(r.method)} ${escapeHtml(r.path)} (${r.status}) · ${escapeHtml(r.ip)}</span>
+         <button class="btn small danger" data-block-ip="${escapeHtml(r.ip)}">🚫</button>
+       </div>`
     ).join('') || '<div>Пока пусто</div>';
+    list.querySelectorAll('[data-block-ip]').forEach(btn => btn.addEventListener('click', async () => {
+      if (!confirm('Заблокировать IP ' + btn.dataset.blockIp + '?')) return;
+      try {
+        await fetch(`${WORKER_URL}/monitor/block`, { method:'POST', headers:getAuthHeaders(), body: JSON.stringify({ ip: btn.dataset.blockIp, reason: 'manual' }) });
+        loadMonitor();
+      } catch (e) {}
+    }));
   } catch (e) {}
 }
 document.getElementById('monitorToggle')?.addEventListener('change', async (e) => {
@@ -647,19 +654,16 @@ document.getElementById('saveCaptchaLevel')?.addEventListener('click', async () 
   } catch (e) { alert('Ошибка'); }
 });
 
-// ===== TOUCH =====
 async function touchUser() {
   const nick = getProfileNick(); if (!nick) return;
   try { await fetch(`${WORKER_URL}/register`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ username: normNick(nick) }) }); } catch (e) {}
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) touchUser(); });
 
-// ===== АККОРДЕОН =====
 document.querySelectorAll('.rank-header').forEach(header => {
   header.addEventListener('click', () => { playClick(); header.parentElement.classList.toggle('open'); });
 });
 
-// ===== ПОИСК =====
 document.getElementById('search')?.addEventListener('input', (e) => {
   const query = e.target.value.toLowerCase().trim();
   document.querySelectorAll('.rank-card').forEach(card => {
@@ -676,7 +680,6 @@ document.getElementById('search')?.addEventListener('input', (e) => {
   });
 });
 
-// ===== ЗВЁЗДЫ / ЖУЧКИ =====
 let reviewRating = 0;
 document.querySelectorAll('#reviewStars .star').forEach(star => {
   star.addEventListener('click', () => {
@@ -694,7 +697,6 @@ document.querySelectorAll('#questionBugs .bug').forEach(bug => {
   });
 });
 
-// ===== КОНФЕТТИ =====
 function launchConfetti() {
   const canvas = document.getElementById('confettiCanvas'); const ctx = canvas.getContext('2d');
   canvas.width = window.innerWidth; canvas.height = window.innerHeight;
@@ -711,7 +713,6 @@ function launchConfetti() {
   animate();
 }
 
-// ===== СВАЙП =====
 function attachSwipe(inner, card, onSwipe) {
   let startX = 0, startY = 0, swiping = false;
   card.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; startY = e.touches[0].clientY; swiping = false; }, { passive: true });
@@ -728,7 +729,6 @@ function attachSwipe(inner, card, onSwipe) {
   });
 }
 
-// ===== КЭШ + MERGE =====
 let localReviews = getStore('prgram_local_reviews');
 let localQuestions = getStore('prgram_local_questions');
 function cleanOldTemp() {
@@ -746,7 +746,6 @@ function mergeArrays(local, remote) {
   return result;
 }
 
-// ===== API =====
 async function fetchReviews() { try { cleanOldTemp(); const res = await fetch(`${WORKER_URL}/reviews?t=${Date.now()}`, { cache: 'no-store' }); const data = await res.json(); const remote = data.reviews || []; localReviews = mergeArrays(localReviews, remote); saveLocalCache(); return localReviews; } catch (e) { return localReviews; } }
 async function fetchQuestions() { try { cleanOldTemp(); const res = await fetch(`${WORKER_URL}/questions?t=${Date.now()}`, { cache: 'no-store' }); const data = await res.json(); const remote = data.questions || []; localQuestions = mergeArrays(localQuestions, remote); saveLocalCache(); return localQuestions; } catch (e) { return localQuestions; } }
 async function saveReview(review) { try { await fetch(`${WORKER_URL}/reviews`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify(review) }); } catch (e) {} }
@@ -756,7 +755,6 @@ async function deleteReview(id) { try { await fetch(`${WORKER_URL}/reviews/${id}
 async function updateQuestion(id, data) { try { await fetch(`${WORKER_URL}/questions/${id}`, { method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify(data) }); } catch (e) {} }
 async function deleteQuestion(id) { try { await fetch(`${WORKER_URL}/questions/${id}`, { method: 'DELETE', headers: getAuthHeaders() }); localQuestions = localQuestions.filter(x => x.id !== id && x.client_id !== id); saveLocalCache(); } catch (e) {} }
 
-// ===== ОТЗЫВЫ =====
 async function renderReviews() {
   const list = document.getElementById('reviewList'); const reviews = await fetchReviews(); if (!list) return;
   if (!reviews.length) { list.innerHTML = '<div class="no-reviews">Пока нет отзывов. Будьте первым! 🌟</div>'; return; }
@@ -787,7 +785,6 @@ async function renderReviews() {
   }));
 }
 
-// ===== ВОПРОСЫ =====
 async function renderQuestions() {
   const list = document.getElementById('questionList'); const questions = await fetchQuestions(); if (!list) return;
   if (!questions.length) { list.innerHTML = '<div class="no-reviews">Пока нет вопросов. Задайте первый! ❓</div>'; return; }
@@ -818,7 +815,6 @@ async function renderQuestions() {
   }));
 }
 
-// ===== МОИ ОТЗЫВЫ =====
 async function renderMyReviews() {
   const box = document.getElementById('myReviewsList'); if (!box) return;
   const all = await fetchReviews(); const reviews = all.filter(r => r.owner === userId);
@@ -829,7 +825,6 @@ async function renderMyReviews() {
   box.querySelectorAll('[data-del-review]').forEach(btn => btn.addEventListener('click', async () => { playClick(); if (!confirm('Удалить этот отзыв?')) return; const id = btn.dataset.delReview; await deleteReview(id); await renderMyReviews(); await renderReviews(); }));
 }
 
-// ===== МОИ ВОПРОСЫ =====
 async function renderMyQuestions() {
   const box = document.getElementById('myQuestionsList'); if (!box) return;
   const all = await fetchQuestions(); const questions = all.filter(q => q.owner === userId);
@@ -840,7 +835,6 @@ async function renderMyQuestions() {
   box.querySelectorAll('[data-del-question]').forEach(btn => btn.addEventListener('click', async () => { playClick(); if (!confirm('Удалить этот вопрос?')) return; const id = btn.dataset.delQuestion; await deleteQuestion(id); await renderMyQuestions(); await renderQuestions(); }));
 }
 
-// ===== ОТПРАВКА ОТЗЫВА =====
 document.getElementById('reviewSubmit')?.addEventListener('click', async () => {
   playClick(); const text = document.getElementById('reviewText').value.trim();
   if (!text) { alert('Напишите отзыв, пожалуйста!'); return; }
@@ -853,7 +847,6 @@ document.getElementById('reviewSubmit')?.addEventListener('click', async () => {
   if (ratingGiven >= 5) { launchConfetti(); const banner = document.createElement('div'); banner.className = 'thanks-banner'; banner.innerHTML = `<div class="thanks-main">🎉 Спасибо! Я очень рад, что вам всё понравилось! 🎉</div><div class="thanks-ps">p.s. послание от разработчика</div>`; document.querySelector('.section.reviews').appendChild(banner); setTimeout(() => banner.remove(), 6000); }
 });
 
-// ===== СРОЧНЫЙ ВОПРОС =====
 let pendingQuestion = null; const modal = document.getElementById('confirmModal');
 document.getElementById('questionSubmit')?.addEventListener('click', () => {
   playClick(); const text = document.getElementById('questionText').value.trim();
@@ -872,15 +865,12 @@ async function saveQuestion(q) {
   await saveQuestionRemote({ client_id: tempId, owner: userId, ...q, comments: [] });
 }
 
-// ===== КНОПКИ ОБНОВЛЕНИЯ =====
 document.getElementById('refreshBtn')?.addEventListener('click', async () => { playClick(); const btn = document.getElementById('refreshBtn'); btn.textContent = '⏳ Обновление...'; btn.disabled = true; await touchUser(); await renderStaff(); await renderReviews(); await renderQuestions(); await renderMyReviews(); await renderMyQuestions(); await renderLeaderboard(); btn.textContent = '🔄 Обновить'; btn.disabled = false; });
 document.getElementById('refreshQuestionsBtn')?.addEventListener('click', async () => { playClick(); const btn = document.getElementById('refreshQuestionsBtn'); btn.textContent = '⏳ Обновление...'; btn.disabled = true; await touchUser(); await renderStaff(); await renderReviews(); await renderQuestions(); await renderMyReviews(); await renderMyQuestions(); await renderLeaderboard(); btn.textContent = '🔄 Обновить'; btn.disabled = false; });
 
-// ===== АДМИН: ТЕМА / ЭМОДЗИ =====
 document.getElementById('applyGlobalTheme')?.addEventListener('click', async () => { playClick(); const theme = document.getElementById('globalThemeSelect').value; try { await fetch(`${WORKER_URL}/settings`, { method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ global_theme: theme }) }); globalTheme = theme; localStorage.removeItem('prgram_theme'); document.documentElement.setAttribute('data-theme', theme); startEmojiRain(theme); alert('Глобальная тема: ' + theme); } catch (e) { alert('Ошибка'); } });
 document.getElementById('saveCustomEmojis')?.addEventListener('click', async () => { playClick(); const input = document.getElementById('customEmojisInput').value.trim(); const arr = input.split(',').map(s => s.trim()).filter(Boolean); try { await fetch(`${WORKER_URL}/settings`, { method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ custom_emojis: JSON.stringify(arr) }) }); customEmojis = arr; RAIN_SETS.custom = arr; startEmojiRain(document.documentElement.getAttribute('data-theme') || globalTheme); alert('Сохранено: ' + arr.length); } catch (e) { alert('Ошибка'); } });
 
-// ===== АДМИН: КАРТИНКИ-ЭМОДЗИ =====
 let pendingImages = [];
 document.getElementById('uploadEmojiBtn')?.addEventListener('click', () => { playClick(); document.getElementById('emojiFileInput').click(); });
 document.getElementById('addMoreEmojiBtn')?.addEventListener('click', () => { playClick(); document.getElementById('emojiFileInput').click(); });
@@ -900,7 +890,6 @@ document.getElementById('saveImageEmojis')?.addEventListener('click', async () =
   try { await fetch(`${WORKER_URL}/settings`, { method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ uploaded_images: JSON.stringify(pendingImages) }) }); uploadedImages = [...pendingImages]; pendingImages = []; renderUploadedPreview(); startEmojiRain(document.documentElement.getAttribute('data-theme') || globalTheme); alert('Сохранено: ' + uploadedImages.length); } catch (e) { alert('Ошибка'); }
 });
 
-// ===== МОНЕТКИ / ЛИДЕРЫ =====
 async function fetchCoins(username) { try { const res = await fetch(`${WORKER_URL}/coins?username=${encodeURIComponent(normNick(username))}`, { cache: 'no-store' }); const data = await res.json(); return data.coins ?? 0; } catch (e) { return 0; } }
 async function addCoins(username, amount) { try { const res = await fetch(`${WORKER_URL}/coins`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ username: normNick(username), amount }) }); const data = await res.json(); return data.coins ?? 0; } catch (e) { return 0; } }
 async function renderLeaderboard() {
@@ -913,7 +902,6 @@ async function renderLeaderboard() {
   } catch (e) {}
 }
 
-// ===== ИГРЫ =====
 let guessSecret = Math.floor(Math.random() * 100) + 1; let guessAttempts = 0; let guessActive = true;
 function resetGuessGame() { guessSecret = Math.floor(Math.random() * 100) + 1; guessAttempts = 0; guessActive = true; document.getElementById('guessResult').textContent = 'Новая игра! Загадано число 1-100.'; document.getElementById('guessInput').value = ''; }
 document.getElementById('guessBtn')?.addEventListener('click', async () => {
@@ -998,7 +986,6 @@ async function bjStand() { playClick(); if (!bjState || bjState.finished) return
 async function bjFinish(win, message) { if (!bjState || bjState.finished) return; bjState.finished = true; bjState.dealerRevealed = true; bjRender(); const resultEl = document.getElementById('bjResult'); if (resultEl) resultEl.textContent = message; const result = win === true ? 'win' : win === null ? 'draw' : 'lose'; try { const res = await fetch(`${WORKER_URL}/games/blackjack/payout`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ bet: bjState.bet, result }) }); const data = await res.json(); if (data.ok) { const pc = document.getElementById('profileCoins'); if (pc) pc.textContent = data.coins; } } catch (e) {} renderLeaderboard(); bjUpdateButtons(); }
 document.getElementById('bjBtn')?.addEventListener('click', bjStart);
 
-// ===== РЕЖИМ РЕДАКТОРА =====
 const editorToggle = document.getElementById('editorModeToggle');
 const editorControls = document.getElementById('editorControls');
 const staffEditor = document.getElementById('staffEditor');
@@ -1045,7 +1032,6 @@ document.getElementById('saveEditorChanges')?.addEventListener('click', async ()
   } catch (e) { alert('Ошибка сохранения'); }
 });
 
-// ===== ДОБАВЛЕНИЕ / УДАЛЕНИЕ АДМИНА =====
 document.getElementById('addStaffCard')?.addEventListener('click', () => { if (!isFounder()) return; playClick(); document.getElementById('addStaffModal').classList.add('show'); });
 document.getElementById('addStaffCancel')?.addEventListener('click', () => { playClick(); document.getElementById('addStaffModal').classList.remove('show'); });
 document.getElementById('addStaffConfirm')?.addEventListener('click', async () => {
@@ -1074,7 +1060,6 @@ document.getElementById('addStaffConfirm')?.addEventListener('click', async () =
   } catch (e) { alert('Ошибка соединения'); }
 });
 
-// ===== БЭКАПЫ =====
 document.getElementById('downloadSiteBackup')?.addEventListener('click', async () => {
   if (!isFounder()) return; playClick();
   try {
@@ -1116,7 +1101,6 @@ document.getElementById('uploadBackupInput')?.addEventListener('change', async (
   e.target.value = '';
 });
 
-// ===== ИНИЦИАЛИЗАЦИЯ =====
 (async () => {
   await loadGlobalSettings();
   await loadStaffRoles();
