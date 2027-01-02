@@ -117,7 +117,7 @@
         <div class="section-label">Права в группе</div>
         <ul><li>Мут до 90 дней (по правилам)</li><li>Бан до 80 дней (по правилам)</li><li>Редактирование профиля группы (с согласованием)</li></ul>
         <div class="section-label">Особые права</div>
-        <ul><li>Добавление админов класса Helper (2 раза)</li></ul>
+        <ul><li>Добавление админов класса Helper (2 раза)</li><li>Ежедневная выдача 500 монет себе в боте</li></ul>
         <div class="warning">⚠️ Скидка активируется при 10 сообщениях в канал в неделю</div>
         <div class="warning">⚠️ Продажа хелперов и разбана запрещена</div>
       </div>
@@ -131,7 +131,7 @@
         <div class="section-label">Права в группе</div>
         <ul><li>Мут до 180 дней (по правилам)</li><li>Бан до 155 дней (по правилам)</li></ul>
         <div class="section-label">Особые права</div>
-        <ul><li>Скидка 45% на свой проект, 35% на чужой</li></ul>
+        <ul><li>Скидка 45% на свой проект, 35% на чужой</li><li>Просмотр статистики на сайте</li></ul>
         <div class="warning">⚠️ Скидка активируется при 10 сообщениях в канал в неделю</div>
       </div>
     </div>
@@ -261,7 +261,7 @@
           <select class="form-input" id="rouletteChoice">
             <option value="red">🔴 Красное (x2)</option>
             <option value="black">⚫ Чёрное (x2)</option>
-            <option value="yellow">🔢 Число (x10)</option>
+            <option value="number">🔢 Число (x10)</option>
           </select>
           <input type="number" class="form-input" id="rouletteNumber" placeholder="Число 0-36" min="0" max="36" style="display:none;">
           <button class="btn small" id="rouletteBtn">🎡 Крутить</button>
@@ -421,6 +421,26 @@
       <button class="btn small" id="uploadBackupBtn">📤 Загрузить бэкап (JSON)</button>
       <div class="hint">Восстановит данные из JSON (пользователи, отзывы, вопросы, настройки, состав).</div>
     </div>
+
+    <h3 style="margin-top:24px; color:#a78bfa;">🔐 Уровень капчи</h3>
+    <div class="form-group" style="margin-top:12px;">
+      <select class="form-input" id="captchaLevelSelect">
+        <option value="1">1 — Простая (арифметика)</option>
+        <option value="2">2 — Средняя (слайдер-пазл)</option>
+        <option value="3">3 — Высокая (слайдер + вопрос)</option>
+      </select>
+    </div>
+    <button class="btn small" id="saveCaptchaLevel">Сохранить уровень</button>
+
+    <h3 style="margin-top:24px; color:#a78bfa;">📡 Мониторинг запросов</h3>
+    <div class="form-group" style="margin-top:12px;">
+      <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
+        <input type="checkbox" id="monitorToggle" checked style="width:18px; height:18px; accent-color:#6c8cff;">
+        <span>Включить мониторинг (авто-бан при спайке)</span>
+      </label>
+    </div>
+    <button class="btn small" id="loadMonitorBtn">🔄 Обновить мониторинг</button>
+    <div id="monitorList" style="margin-top:12px; max-height:240px; overflow:auto; font-size:0.85rem;"></div>
   </div>
 
   <footer data-editable="footer"><strong>Ꮲr grᴀʍ чᴇᴋи ツ</strong> · Форум сообщества</footer>
@@ -546,6 +566,24 @@
     <div class="modal-actions">
       <button class="btn ghost small" id="addStaffCancel">Отмена</button>
       <button class="btn small" id="addStaffConfirm">Добавить</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="captchaModal">
+  <div class="modal">
+    <h3>🧩 Проверка на человека</h3>
+    <p id="captchaQuestion"></p>
+    <canvas id="captchaCanvas" width="300" height="120" style="display:none; border:1px solid var(--border-strong); border-radius:8px; margin:10px 0;"></canvas>
+    <div class="form-group">
+      <input class="form-input" id="captchaAnswer" placeholder="Ответ">
+    </div>
+    <div id="captchaPuzzleWrap" style="display:none;">
+      <input type="range" id="captchaSlider" min="0" max="100" value="0" style="width:100%;">
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost small" id="captchaCancel">Отмена</button>
+      <button class="btn small" id="captchaSubmit">Проверить</button>
     </div>
   </div>
 </div>
